@@ -159,7 +159,7 @@ function LoggedInNav({ user, pathname, clearUser }: LoggedInNavProps) {
                   style={{ display: menuOpen ? 'block' : 'none' }}
                 >
                   <Link
-                    href="/activity"
+                    href="/profile"
                     className="user-menu-item"
                     onClick={() => setMenuOpen(false)}
                   >

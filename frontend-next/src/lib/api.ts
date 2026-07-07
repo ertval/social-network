@@ -177,7 +177,7 @@ export async function logout(): Promise<void> {
 }
 
 export async function getCurrentUser(): Promise<User> {
-  return api.get<User>('/auth/me');
+  return api.get<User>('/me');
 }
 
 // ─── Users / Profiles ─────────────────────────────────────────────────────────

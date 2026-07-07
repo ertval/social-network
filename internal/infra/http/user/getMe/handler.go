@@ -2,6 +2,7 @@ package getme
 
 import (
 	"net/http"
+	"time"
 
 	"social-network/internal/infra/logger"
 	"social-network/internal/infra/middleware"
@@ -19,10 +20,14 @@ func NewHandler(logger logger.Logger) *Handler {
 }
 
 type Response struct {
-	ID        string `json:"id"`
-	Username  string `json:"username"`
-	Email     string `json:"email"`
-	AvatarURL string `json:"avatar_url"`
+	ID        string    `json:"id"`
+	Username  string    `json:"username"`
+	Email     string    `json:"email"`
+	FirstName string    `json:"firstName"`
+	LastName  string    `json:"lastName"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	AvatarURL string    `json:"avatarUrl"`
 }
 
 // GetMe handler retrieves the current user from the session in the context.
@@ -41,9 +46,13 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response := Response{
-		ID:       user.ID,
-		Username: user.Nickname,
-		Email:    user.Email,
+		ID:        user.ID,
+		Username:  user.Nickname,
+		Email:     user.Email,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
+		CreatedAt: user.CreatedAt,
+		UpdatedAt: user.UpdatedAt,
 	}
 	if user.AvatarURL != nil {
 		response.AvatarURL = *user.AvatarURL

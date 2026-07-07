@@ -15,6 +15,7 @@ import '../styles/signup-login.css';
 import '../styles/topic.css';
 import '../styles/home.css';
 import '../styles/groups.css';
+import '../styles/profile.css';
 
 // Configure Rubik font
 const rubik = Rubik({

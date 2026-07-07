@@ -189,7 +189,10 @@ func (sm *Manager) GetUserFromSession(sessionID string) (*user.User, error) {
         u.id,
         u.email,
         u.username,
+		u.first_name,
+		u.last_name,
         u.created_at,
+		u.updated_at,
         u.avatar_url,
         u.password_hash
     FROM users u
@@ -211,7 +214,10 @@ func (sm *Manager) GetUserFromSession(sessionID string) (*user.User, error) {
 		&User.ID,
 		&User.Email,
 		&User.Nickname,
+		&User.FirstName,
+		&User.LastName,
 		&User.CreatedAt,
+		&User.UpdatedAt,
 		&User.AvatarURL,
 		&User.Password,
 	)

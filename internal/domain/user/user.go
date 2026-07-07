@@ -6,6 +6,7 @@ import (
 
 type User struct {
 	CreatedAt time.Time
+	UpdatedAt time.Time
 	AvatarURL *string
 	Password  string
 	Nickname  string
