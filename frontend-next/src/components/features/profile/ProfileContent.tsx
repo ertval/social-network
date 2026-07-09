@@ -1,41 +1,89 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ApiError, getCurrentUser, getUserProfile, toggleProfilePrivacy } from '@/lib/api';
-import { formatRelativeDate, getDisplayName, getFileUrl } from '@/lib/helpers';
-import { User } from '@/lib/types';
+import { ApiError, getCurrentUser, getUserProfile } from '@/lib/api';
+import { formatRelativeDate } from '@/lib/helpers';
+import { Post, Profile, User } from '@/lib/types';
 import { useAuth } from '@/context/AuthContext';
+import { feedPosts } from '@/mocks/posts';
+import { mockProfiles } from '@/mocks/profiles';
+import { searchResults, suggestedUsers } from '@/mocks/users';
+import ProfileActions from './components/ProfileActions';
+import ProfileActivityList from './components/ProfileActivityList';
+import ProfileHeader from './components/ProfileHeader';
+import ProfilePostList from './components/ProfilePostList';
+import ProfilePrivateState from './components/ProfilePrivateState';
+import ProfileUserInfo from './components/ProfileUserInfo';
 
 interface ProfileContentProps {
     userId?: string;
 }
 
+const mockCurrentUserFallback: User = {
+    id: '1',
+    email: 'you@example.com',
+    username: 'you',
+    firstName: 'You',
+    lastName: 'User',
+    dateOfBirth: '1995-01-01',
+    avatarUrl: '/images/user-avatar.png',
+    nickname: 'you',
+    aboutMe: 'Building cool things.',
+    isPublic: true,
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 45).toISOString(),
+    updatedAt: new Date().toISOString(),
+};
+
+const defaultProfileStats = {
+    followersCount: 0,
+    followingCount: 0,
+    postsCount: 0,
+};
+
+function dedupeUsers(users: User[]): User[] {
+    const byId = new Map<string, User>();
+    users.forEach((u) => byId.set(u.id, u));
+    return Array.from(byId.values());
+}
+
 export default function ProfileContent({ userId }: ProfileContentProps) {
     const { user: currentUser, setUser } = useAuth();
+
+    const mockProfilesById = useMemo(
+        () => new Map(mockProfiles.map((p) => [p.id, p])),
+        []
+    );
+
+    const mockUsers = useMemo(
+        () => dedupeUsers([...suggestedUsers, ...searchResults, ...feedPosts.map((p) => p.user)]),
+        []
+    );
+
+    const mockUsersById = useMemo(
+        () => new Map(mockUsers.map((u) => [u.id, u])),
+        [mockUsers]
+    );
 
     const isOwnProfile = useMemo(() => {
         if (!userId) return true;
         return currentUser?.id === userId;
     }, [currentUser, userId]);
 
-    const [profile, setProfile] = useState<User | null>(null);
+    const [profile, setProfile] = useState<Profile | null>(null);
     const [loading, setLoading] = useState<boolean>(!isOwnProfile);
     const [error, setError] = useState<string>('');
     const [visibilityBusy, setVisibilityBusy] = useState<boolean>(false);
-    const [visibilityError, setVisibilityError] = useState<string>('');
 
     useEffect(() => {
         const requestedUserId = userId ?? currentUser?.id;
 
-        if (!requestedUserId) {
+        if (!requestedUserId && !isOwnProfile) {
             setError('User not found.');
             setProfile(null);
             setLoading(false);
             return;
         }
-        const safeUserId: string = requestedUserId;
 
         let cancelled = false;
 
@@ -44,10 +92,41 @@ export default function ProfileContent({ userId }: ProfileContentProps) {
             setError('');
 
             try {
-                const data = isOwnProfile ? await getCurrentUser() : await getUserProfile(safeUserId);
-                if (!cancelled) {
-                    setProfile(data);
-                    if (isOwnProfile) setUser(data);
+                if (isOwnProfile) {
+                    const me = await getCurrentUser();
+                    const merged = {
+                        ...defaultProfileStats,
+                        ...mockCurrentUserFallback,
+                        ...(me.id ? mockProfilesById.get(me.id) : undefined),
+                        ...me,
+                    } as Profile;
+
+                    if (!cancelled) {
+                        setProfile(merged);
+                        setUser(merged);
+                    }
+                    return;
+                }
+
+                const safeUserId = requestedUserId as string;
+                try {
+                    const remoteProfile = await getUserProfile(safeUserId);
+                    if (!cancelled) setProfile(remoteProfile);
+                } catch {
+                    const profileFromProfiles = mockProfilesById.get(safeUserId);
+                    const profileFromUsers = mockUsersById.get(safeUserId);
+
+                    if (!profileFromProfiles && !profileFromUsers) {
+                        throw new Error('Profile not found.');
+                    }
+
+                    const fallbackProfile = {
+                        ...defaultProfileStats,
+                        ...(profileFromUsers || {}),
+                        ...(profileFromProfiles || {}),
+                    } as Profile;
+
+                    if (!cancelled) setProfile(fallbackProfile);
                 }
             } catch (err) {
                 if (cancelled) return;
@@ -64,7 +143,7 @@ export default function ProfileContent({ userId }: ProfileContentProps) {
         return () => {
             cancelled = true;
         };
-    }, [currentUser?.id, isOwnProfile, setUser, userId]);
+    }, [currentUser?.id, isOwnProfile, mockProfilesById, mockUsersById, setUser, userId]);
 
     if (loading) {
         return (
@@ -88,148 +167,72 @@ export default function ProfileContent({ userId }: ProfileContentProps) {
         );
     }
 
-    const displayName = getDisplayName(profile);
-    const joinedAt = formatRelativeDate(profile.createdAt);
-    const visibilityLabel = profile.isPublic !== false ? 'Public' : 'Private';
+    const profilePosts = feedPosts.filter((post) => post.userId === profile.id);
+
+    const relationCandidates = mockUsers.filter((u) => u.id !== profile.id);
+    const profileSeed = profile.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const rotation = relationCandidates.length > 0 ? profileSeed % relationCandidates.length : 0;
+    const rotatedCandidates = [
+        ...relationCandidates.slice(rotation),
+        ...relationCandidates.slice(0, rotation),
+    ];
+
+    const midpoint = Math.ceil(rotatedCandidates.length / 2);
+    const followingUsers = rotatedCandidates.slice(0, midpoint);
+    const followerUsers = rotatedCandidates.slice(midpoint);
+    const followerIds = followerUsers.map((u) => u.id);
+
+    const viewerId = currentUser?.id;
+    const viewerIsFollower = Boolean(viewerId && followerIds.includes(viewerId));
+    const canViewPrivateData = profile.isPublic || isOwnProfile || viewerIsFollower;
+
+    const activities = profilePosts
+        .slice()
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 8)
+        .map((p) => ({
+            id: `activity-${p.id}`,
+            label: `Posted: ${p.content}`,
+            when: formatRelativeDate(p.createdAt),
+        }));
 
     async function handleToggleVisibility() {
         if (!isOwnProfile || visibilityBusy) return;
         if (!profile) return;
 
-        const previousProfile = profile;
-        const optimisticNextVisibility = !(previousProfile.isPublic !== false);
-
         setVisibilityBusy(true);
-        setVisibilityError('');
-        setError('');
-        setProfile({ ...previousProfile, isPublic: optimisticNextVisibility });
+        const updatedProfile = {
+            ...profile,
+            isPublic: !profile.isPublic,
+            updatedAt: new Date().toISOString(),
+        } as Profile;
 
-        try {
-            const updated = await toggleProfilePrivacy();
-            setProfile(updated);
-            setUser(updated);
-        } catch (err) {
-            const msg = err instanceof ApiError ? err.message : 'Failed to update profile visibility.';
-            if (err instanceof ApiError && err.isNotFound) {
-                setVisibilityError('Visibility toggle endpoint is not available on the backend yet.');
-            } else {
-                setVisibilityError(msg);
-            }
-            setProfile(previousProfile);
-        } finally {
-            setVisibilityBusy(false);
-        }
-    }
-
-    function formatDateLong(value?: string) {
-        if (!value) return 'N/A';
-        const parsed = new Date(value);
-        if (isNaN(parsed.getTime())) return value;
-        return parsed.toLocaleDateString('en-GB', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-        });
+        setProfile(updatedProfile);
+        setUser(updatedProfile);
+        setVisibilityBusy(false);
     }
 
     return (
         <section className="profile-page">
             <div className="profile-card-main">
-                <div className="profile-hero">
-                    <div className="profile-avatar-wrap">
-                        <Image
-                            src={getFileUrl(profile.avatarUrl)}
-                            alt={displayName}
-                            width={120}
-                            height={120}
-                            className="profile-avatar-image"
-                        />
-                    </div>
+                <ProfileHeader profile={profile} followerUsers={followerUsers} followingUsers={followingUsers} />
 
-                    <div className="profile-hero-details">
-                        <h1 className="profile-page-title">{displayName}</h1>
-                        <p className="profile-handle">@{profile.username}</p>
+                {canViewPrivateData ? (
+                    <>
+                        <ProfileUserInfo profile={profile} />
+                        <ProfileActivityList activities={activities} />
+                        <ProfilePostList profilePosts={profilePosts} />
+                    </>
+                ) : (
+                    <ProfilePrivateState />
+                )}
 
-                        <div className="profile-meta-list">
-                            {profile.nickname && (
-                                <span className="profile-meta-pill">Nickname: {profile.nickname}</span>
-                            )}
-                            <span className="profile-meta-pill">Visibility: {visibilityLabel}</span>
-                            <span className="profile-meta-pill">Joined: {joinedAt || 'N/A'}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="profile-info-section">
-                    <h2 className="profile-section-title">User Information</h2>
-                    <div className="profile-info-grid">
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">First Name</span>
-                            <span className="profile-info-value">{profile.firstName || 'N/A'}</span>
-                        </div>
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">Last Name</span>
-                            <span className="profile-info-value">{profile.lastName || 'N/A'}</span>
-                        </div>
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">Username</span>
-                            <span className="profile-info-value">@{profile.username}</span>
-                        </div>
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">Email</span>
-                            <span className="profile-info-value">{profile.email || 'N/A'}</span>
-                        </div>
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">Nickname</span>
-                            <span className="profile-info-value">{profile.nickname || 'N/A'}</span>
-                        </div>
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">Date of Birth</span>
-                            <span className="profile-info-value">{formatDateLong(profile.dateOfBirth)}</span>
-                        </div>
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">Created</span>
-                            <span className="profile-info-value">{formatDateLong(profile.createdAt)}</span>
-                        </div>
-                        <div className="profile-info-item">
-                            <span className="profile-info-label">Last Updated</span>
-                            <span className="profile-info-value">{formatDateLong(profile.updatedAt)}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="profile-about-section">
-                    <h2 className="profile-section-title">About</h2>
-                    <p className="profile-about-text">
-                        {profile.aboutMe || 'No bio has been added yet.'}
-                    </p>
-                </div>
-
-                <div className="profile-actions">
-                    {isOwnProfile ? (
-                        <>
-                            <button
-                                type="button"
-                                className="profile-action-btn"
-                                onClick={handleToggleVisibility}
-                                disabled={visibilityBusy}
-                            >
-                                {visibilityBusy
-                                    ? 'Updating...'
-                                    : profile.isPublic !== false
-                                        ? 'Set Profile Private'
-                                        : 'Set Profile Public'}
-                            </button>
-                            {visibilityError && (
-                                <p className="profile-visibility-error">{visibilityError}</p>
-                            )}
-                        </>
-                    ) : (
-                        <button type="button" className="profile-action-btn" disabled>
-                            Follow (coming soon)
-                        </button>
-                    )}
-                </div>
+                <ProfileActions
+                    isOwnProfile={isOwnProfile}
+                    visibilityBusy={visibilityBusy}
+                    isPublic={profile.isPublic !== false}
+                    onToggleVisibility={handleToggleVisibility}
+                />
             </div>
         </section>
     );

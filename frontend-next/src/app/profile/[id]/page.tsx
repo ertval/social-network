@@ -2,15 +2,17 @@ import AuthGuard from '@/components/AuthGuard';
 import ProfileContent from '@/components/features/profile/ProfileContent';
 
 interface ProfileByIdPageProps {
-    params: {
+    params: Promise<{
         id: string;
-    };
+    }>;
 }
 
-export default function ProfileByIdPage({ params }: ProfileByIdPageProps) {
+export default async function ProfileByIdPage({ params }: ProfileByIdPageProps) {
+    const { id } = await params;
+
     return (
         <AuthGuard>
-            <ProfileContent userId={params.id} />
+            <ProfileContent userId={id} />
         </AuthGuard>
     );
 }
