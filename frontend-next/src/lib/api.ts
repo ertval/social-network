@@ -115,7 +115,7 @@ async function apiFetch<T = unknown>(path: string, options: RequestOptions = {})
 // ─── Check Backend Session Expiration ──────────────────────────────────────────────────────
 
 function handleUnauthorized() {
-  if (typeof window !== undefined) {
+  if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('auth:logout'));
   }
 }
