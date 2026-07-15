@@ -17,7 +17,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { api, ApiError, getCurrentUser } from '@/lib/api';
+import { ApiError, getCurrentUser } from '@/lib/api';
 import { User } from '@/lib/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
