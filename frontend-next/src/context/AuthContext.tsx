@@ -71,6 +71,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return inflightRef.current;
   }, []);
 
+  // Run this on mount, to globally add an listener for 401 response from the backend
+  useEffect(() => {
+    const logoutHandler = () => {
+      setUserState(null);
+      setLoading(false);
+    };
+
+    window.addEventListener('auth:logout', logoutHandler);
+
+    return () => {
+      window.removeEventListener('auth:logout', logoutHandler);
+    };
+  }, []);
+
   // Resolve once on mount — mirrors authMiddleware() called at app boot
   useEffect(() => {
     resolve();
