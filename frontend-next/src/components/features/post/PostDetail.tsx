@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -18,6 +18,15 @@ export default function PostDetail() {
   const [loading, setLoading] = useState(true);
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
+
+  // Comment form
+  const [showCommentForm, setShowCommentForm] = useState(false);
+  const [commentContent, setCommentContent] = useState('');
+  const [commentImage, setCommentImage] = useState<File | null>(null);
+  const [commentImagePreview, setCommentImagePreview] = useState<string | null>(null);
+  const [commentError, setCommentError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     // TODO: Replace with: const { data: post } = await getPost(postId);
@@ -56,6 +65,66 @@ export default function PostDetail() {
     }
   }
 
+  function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setCommentError('Please select an image file (JPG, PNG, or GIF).');
+      return;
+    }
+
+    setCommentImage(file);
+    setCommentImagePreview(URL.createObjectURL(file));
+    setCommentError('');
+  }
+
+  function removeImage() {
+    setCommentImage(null);
+    setCommentImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }
+
+  function resetForm() {
+    setShowCommentForm(false);
+    setCommentContent('');
+    setCommentImage(null);
+    setCommentImagePreview(null);
+    setCommentError('');
+  }
+
+  async function handleSubmitComment(e: React.FormEvent) {
+    e.preventDefault();
+    setCommentError('');
+
+    if (!commentContent.trim()) {
+      setCommentError('Comment content is required.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    // TODO: When backend is ready, replace with:
+    // try {
+    //   const { data: newComment } = await createComment(postId, {
+    //     content: commentContent,
+    //     image: commentImage,
+    //   });
+    //   setComments((prev) => [newComment, ...prev]);
+    //   resetForm();
+    // } catch {
+    //   setCommentError('Failed to post comment. Please try again.');
+    // } finally {
+    //   setIsSubmitting(false);
+    // }
+
+    console.log('Comment submitted:', { postId, content: commentContent, image: commentImage });
+    resetForm();
+    setIsSubmitting(false);
+  }
+
   if (loading) {
     return (
       <div className="post-detail-container">
@@ -72,21 +141,11 @@ export default function PostDetail() {
     );
   }
 
-  const privacyIcon = post.privacy === 'public' ? '🌍' : post.privacy === 'followers' ? '👥' : '🔒';
-
   return (
     <div className="post-detail-container">
-      {post.group && (
-        <div className="post-group-banner">
-          <span className="post-group-label">Posted in</span>
-          <Link href={`/groups/${post.group.id}`} className="post-group-link">
-            <span className="post-group-icon">{post.group.title[0].toUpperCase()}</span>
-            <span className="post-group-name">{post.group.title}</span>
-          </Link>
-        </div>
-      )}
-
+      {/* Post */}
       <div className="post-detail-card">
+        {/* Header */}
         <div className="post-header">
           <Link href={`/profile/${post.userId}`} className="post-user-link">
             <Image
@@ -100,12 +159,21 @@ export default function PostDetail() {
               <span className="post-user-name">{getDisplayName(post.user)}</span>
               <span className="post-meta">
                 @{post.user.username} · {formatRelativeDate(post.createdAt)} ·{' '}
-                <span title={post.privacy}>{privacyIcon}</span>
+                {post.group ? (
+                  <Link href={`/groups/${post.group.id}`} className="post-meta-group">
+                    {post.group.title}
+                  </Link>
+                ) : (
+                  <span title={post.privacy}>
+                    {post.privacy === 'public' ? '🌍' : post.privacy === 'followers' ? '👥' : '🔒'}
+                  </span>
+                )}
               </span>
             </div>
           </Link>
         </div>
 
+        {/* Content */}
         <div className="post-content">
           <p className="post-text">{post.content}</p>
           {post.imageUrl && (
@@ -123,6 +191,7 @@ export default function PostDetail() {
           )}
         </div>
 
+        {/* Actions */}
         <div className="post-actions">
           <button className="post-action-btn" onClick={handleLike}>
             <Image
@@ -132,15 +201,81 @@ export default function PostDetail() {
               height={20}
               className={liked ? 'icon-liked' : 'icon-not-liked'}
             />
-            <span>{likesCount} likes</span>
+            <span>{likesCount}</span>
           </button>
           <div className="post-action-btn">
             <Image src="/images/icons/icon-comments.png" alt="Comments" width={20} height={20} />
-            <span>{post.commentsCount} comments</span>
+            <span>{post.commentsCount}</span>
           </div>
         </div>
       </div>
 
+      {/* Create Comment */}
+      <div className="create-comment-wrapper">
+        {!showCommentForm ? (
+          <button className="create-comment-btn" onClick={() => setShowCommentForm(true)}>
+            Create Comment
+          </button>
+        ) : (
+          <form className="create-comment-form" onSubmit={handleSubmitComment}>
+            <div className="create-comment-field">
+              <textarea
+                className="form-textarea"
+                placeholder="Write your comment..."
+                value={commentContent}
+                onChange={(e) => setCommentContent(e.target.value)}
+                rows={3}
+              />
+            </div>
+
+            {commentImagePreview && (
+              <div className="comment-image-preview">
+                <Image
+                  src={commentImagePreview}
+                  alt="Preview"
+                  width={200}
+                  height={150}
+                  style={{ objectFit: 'cover', borderRadius: '8px' }}
+                />
+                <button type="button" className="comment-image-remove" onClick={removeImage}>
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {commentError && <p className="comment-error">{commentError}</p>}
+
+            <div className="create-comment-actions">
+              <label className="comment-upload-btn">
+                <Image src="/images/icons/upload-icon.png" alt="Upload" width={20} height={20} />
+                <span>Image/GIF</span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageSelect}
+                  style={{ display: 'none' }}
+                />
+              </label>
+
+              <div className="create-comment-buttons">
+                <button type="button" className="create-comment-cancel" onClick={resetForm}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="create-comment-submit"
+                  disabled={isSubmitting || !commentContent.trim()}
+                >
+                  {isSubmitting ? 'Posting...' : 'Post Comment'}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* Comments */}
       <div className="post-comments-section">
         <h3 className="post-comments-title">Comments</h3>
         {comments.length > 0 ? (
@@ -165,6 +300,17 @@ export default function PostDetail() {
                     <span className="comment-time">{formatRelativeDate(comment.createdAt)}</span>
                   </div>
                   <p className="comment-content">{comment.content}</p>
+                  {comment.imageUrl && (
+                    <div className="comment-image">
+                      <Image
+                        src={comment.imageUrl}
+                        alt="Comment image"
+                        width={300}
+                        height={200}
+                        style={{ objectFit: 'cover', borderRadius: '8px', marginTop: '0.5rem' }}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
