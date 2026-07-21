@@ -2,7 +2,9 @@ import AuthGuard from '@/components/AuthGuard';
 import PostDetail from '@/components/features/post/PostDetail';
 
 export default function PostPage() {
-  <AuthGuard>
-    <PostDetail />
-  </AuthGuard>;
+  return (
+    <AuthGuard>
+      <PostDetail />
+    </AuthGuard>
+  );
 }
