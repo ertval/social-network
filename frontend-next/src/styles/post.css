@@ -67,6 +67,8 @@
 .post-detail-card .post-image {
   width: 100%;
   height: auto;
+  object-fit: cover;
+  border-radius: 8px;
   max-height: 500px;
 }
 
@@ -267,6 +269,11 @@
   position: relative;
   display: inline-block;
   margin-bottom: 0.75rem;
+}
+
+.comment-image-preview img {
+  object-fit: cover;
+  border-radius: 8px;
 }
 
 .comment-image-remove {

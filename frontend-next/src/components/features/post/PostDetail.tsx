@@ -184,7 +184,6 @@ export default function PostDetail() {
                 width={800}
                 height={500}
                 className="post-image"
-                style={{ objectFit: 'cover' }}
                 loading="eager"
               />
             </div>
@@ -230,13 +229,7 @@ export default function PostDetail() {
 
             {commentImagePreview && (
               <div className="comment-image-preview">
-                <Image
-                  src={commentImagePreview}
-                  alt="Preview"
-                  width={200}
-                  height={150}
-                  style={{ objectFit: 'cover', borderRadius: '8px' }}
-                />
+                <Image src={commentImagePreview} alt="Preview" width={200} height={150} />
                 <button type="button" className="comment-image-remove" onClick={removeImage}>
                   ✕
                 </button>
@@ -262,11 +255,7 @@ export default function PostDetail() {
                 <button type="button" className="create-comment-cancel" onClick={resetForm}>
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="create-comment-submit"
-                  disabled={isSubmitting || !commentContent.trim()}
-                >
+                <button type="submit" className="create-comment-submit" disabled={isSubmitting}>
                   {isSubmitting ? 'Posting...' : 'Post Comment'}
                 </button>
               </div>
