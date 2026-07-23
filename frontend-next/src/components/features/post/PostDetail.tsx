@@ -74,12 +74,25 @@ export default function PostDetail() {
       return;
     }
 
+    if (file.size > 5 * 1024 * 1024) {
+      setCommentError('Image size must be smaller than 5MB');
+      return;
+    }
+
+    if (commentImagePreview) {
+      URL.revokeObjectURL(commentImagePreview);
+    }
+
     setCommentImage(file);
     setCommentImagePreview(URL.createObjectURL(file));
     setCommentError('');
   }
 
   function removeImage() {
+    if (commentImagePreview) {
+      URL.revokeObjectURL(commentImagePreview);
+    }
+
     setCommentImage(null);
     setCommentImagePreview(null);
     if (fileInputRef.current) {
@@ -90,9 +103,8 @@ export default function PostDetail() {
   function resetForm() {
     setShowCommentForm(false);
     setCommentContent('');
-    setCommentImage(null);
-    setCommentImagePreview(null);
     setCommentError('');
+    removeImage();
   }
 
   async function handleSubmitComment(e: React.FormEvent) {
