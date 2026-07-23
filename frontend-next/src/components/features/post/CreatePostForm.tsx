@@ -166,13 +166,7 @@ export default function CreatePostForm() {
         {/* Image Preview */}
         {imagePreview && (
           <div className="create-post-image-preview">
-            <Image
-              src={imagePreview}
-              alt="Preview"
-              width={400}
-              height={300}
-              style={{ objectFit: 'cover', borderRadius: '8px' }}
-            />
+            <Image src={imagePreview} alt="Preview" width={400} height={300} />
             <button type="button" className="create-post-image-remove" onClick={removeImage}>
               ✕
             </button>
@@ -278,11 +272,7 @@ export default function CreatePostForm() {
             <button type="button" className="create-post-cancel" onClick={() => router.back()}>
               Cancel
             </button>
-            <button
-              type="submit"
-              className="create-post-submit"
-              disabled={isSubmitting || !content.trim()}
-            >
+            <button type="submit" className="create-post-submit" disabled={isSubmitting}>
               {isSubmitting ? 'Posting...' : 'Post'}
             </button>
           </div>
