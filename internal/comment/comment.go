@@ -36,6 +36,7 @@ type EventBus interface {
 	Publish(ctx context.Context, eventType string, payload any) error
 }
 
+//nolint:interfacebloat
 type Repository interface {
 	CreateComment(ctx context.Context, c *Comment) error
 	UpdateComment(ctx context.Context, c *Comment) error
