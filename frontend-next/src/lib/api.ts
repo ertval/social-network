@@ -79,6 +79,12 @@ async function apiFetch<T = unknown>(path: string, options: RequestOptions = {})
   const response = await fetch(url, mergedOptions);
   const text = await response.text();
 
+  // Check first response header
+  if (response.status === 401) {
+    handleUnauthorized();
+    throw new ApiError(401, 'Session expired');
+  }
+
   if (!response.ok) {
     let message: string;
     try {
@@ -104,6 +110,14 @@ async function apiFetch<T = unknown>(path: string, options: RequestOptions = {})
   }
 
   return body as T;
+}
+
+// ─── Check Backend Session Expiration ──────────────────────────────────────────────────────
+
+function handleUnauthorized() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('auth:logout'));
+  }
 }
 
 // ─── Convenience methods ──────────────────────────────────────────────────────
