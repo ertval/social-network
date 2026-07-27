@@ -29,27 +29,29 @@ export default function PostDetail() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // TODO: Replace with: const { data: post } = await getPost(postId);
-    const allGroupPosts = Object.values(mockGroupPosts).flat();
-    const allPosts = [...feedPosts, ...allGroupPosts, ...defaultGroupPosts];
+    (async () => {
+      // TODO: Replace with: const { data: post } = await getPost(postId);
+      const allGroupPosts = Object.values(mockGroupPosts).flat();
+      const allPosts = [...feedPosts, ...allGroupPosts, ...defaultGroupPosts];
 
-    let foundPost = allPosts.find((p) => p.id === postId);
+      let foundPost = allPosts.find((p) => p.id === postId);
 
-    if (foundPost?.groupId && !foundPost.group) {
-      const group = mockGroups.find((g) => g.id === foundPost!.groupId);
-      if (group) {
-        foundPost = { ...foundPost, group: { id: group.id, title: group.title } };
+      if (foundPost?.groupId && !foundPost.group) {
+        const group = mockGroups.find((g) => g.id === foundPost!.groupId);
+        if (group) {
+          foundPost = { ...foundPost, group: { id: group.id, title: group.title } };
+        }
       }
-    }
 
-    if (foundPost) {
-      setPost(foundPost);
-      setLiked(foundPost.isLiked ?? false);
-      setLikesCount(foundPost.likesCount);
-      setComments(mockComments[postId] || defaultComments);
-    }
+      if (foundPost) {
+        setPost(foundPost);
+        setLiked(foundPost.isLiked ?? false);
+        setLikesCount(foundPost.likesCount);
+        setComments(mockComments[postId] || defaultComments);
+      }
 
-    setLoading(false);
+      setLoading(false);
+    })();
   }, [postId]);
 
   async function handleLike() {
