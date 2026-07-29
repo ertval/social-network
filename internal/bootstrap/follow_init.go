@@ -10,12 +10,14 @@ import (
 	followstore "social-network/internal/follow/store"
 	followtransport "social-network/internal/follow/transport"
 	"social-network/internal/platform/database"
+	"social-network/internal/platform/eventbus"
+	userstore "social-network/internal/user/store"
 )
 
-func initFollow(db database.DB) *followtransport.Handler {
+func initFollow(db database.DB, bus eventbus.EventBus) *followtransport.Handler {
 	store := followstore.NewSQLiteStore(db)
 	privacy := &follow.PrivacyStub{}
-	bus := &follow.NoopEventBus{}
+	users := userstore.NewSQLiteStore(db)
 
 	extractUser := func(r *http.Request) (string, bool) {
 		uid := middleware.GetUserIDFromContext(r)
@@ -27,10 +29,10 @@ func initFollow(db database.DB) *followtransport.Handler {
 
 	return followtransport.NewHandler(
 		extractUser,
-		followcommands.NewFollowUserHandler(store, privacy, bus),
-		followcommands.NewUnfollowUserHandler(store),
-		followcommands.NewAcceptRequestHandler(store, bus),
-		followcommands.NewDeclineRequestHandler(store, bus),
+		followcommands.NewFollowUserHandler(store, privacy, bus, users),
+		followcommands.NewUnfollowUserHandler(store, bus, users),
+		followcommands.NewAcceptRequestHandler(store, bus, users),
+		followcommands.NewDeclineRequestHandler(store, bus, users),
 		followqueries.NewGetFollowersResolver(store),
 		followqueries.NewGetFollowingResolver(store),
 		followqueries.NewGetPendingRequestsResolver(store),

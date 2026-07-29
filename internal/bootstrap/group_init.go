@@ -11,14 +11,15 @@ import (
 	groupstore "social-network/internal/group/store"
 	grouptransport "social-network/internal/group/transport"
 	"social-network/internal/platform/database"
+	"social-network/internal/platform/eventbus"
 	"social-network/internal/user"
 	userstore "social-network/internal/user/store"
 )
 
-func initGroup(db database.DB) *grouptransport.Handler {
+func initGroup(db database.DB, bus eventbus.EventBus) *grouptransport.Handler {
 	store := groupstore.NewSQLiteStore(db)
+	users := userstore.NewSQLiteStore(db)
 
-	bus := &groupEventBus{}
 	followChecker := &groupFollowChecker{}
 
 	extractUser := func(r *http.Request) (string, bool) {
@@ -29,15 +30,15 @@ func initGroup(db database.DB) *grouptransport.Handler {
 		return uid, true
 	}
 
-	userLookup := &userLookupAdapter{repo: userstore.NewSQLiteStore(db)}
+	userLookup := &userLookupAdapter{repo: users}
 
 	return grouptransport.NewHandler(
 		extractUser,
 		userLookup,
 		groupcommands.NewCreateGroupHandler(store),
-		groupcommands.NewInviteMemberHandler(store, followChecker, bus),
+		groupcommands.NewInviteMemberHandler(store, followChecker, bus, users),
 		groupcommands.NewRespondInviteHandler(store),
-		groupcommands.NewRequestJoinHandler(store, bus),
+		groupcommands.NewRequestJoinHandler(store, bus, users),
 		groupcommands.NewRespondJoinHandler(store),
 		groupcommands.NewCreateGroupPostHandler(store),
 		groupcommands.NewCreateGroupPostCommentHandler(store),
@@ -51,12 +52,6 @@ func initGroup(db database.DB) *grouptransport.Handler {
 		groupqueries.NewGetGroupPostCommentsResolver(store),
 		groupqueries.NewGetGroupMembersResolver(store),
 	)
-}
-
-type groupEventBus struct{}
-
-func (b *groupEventBus) Publish(_ context.Context, _ string, _ any) error {
-	return nil
 }
 
 type groupFollowChecker struct{}
@@ -100,6 +95,5 @@ func (a *userLookupAdapter) GetUserByID(ctx context.Context, id string) (*groupt
 
 var (
 	_ group.FollowChecker       = (*groupFollowChecker)(nil)
-	_ group.EventBus            = (*groupEventBus)(nil)
 	_ grouptransport.UserLookup = (*userLookupAdapter)(nil)
 )

@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"net/http"
 
 	commentcommands "social-network/internal/comment/commands"
@@ -10,17 +9,15 @@ import (
 	commenttransport "social-network/internal/comment/transport"
 	"social-network/internal/core/middleware"
 	"social-network/internal/platform/database"
+	"social-network/internal/platform/eventbus"
+	topicstore "social-network/internal/topic/store"
+	userstore "social-network/internal/user/store"
 )
 
-type commentEventBus struct{}
-
-func (b *commentEventBus) Publish(_ context.Context, _ string, _ any) error {
-	return nil
-}
-
-func initComment(db database.DB) *commenttransport.Handler {
+func initComment(db database.DB, bus eventbus.EventBus) *commenttransport.Handler {
 	store := commentstore.NewSQLiteStore(db)
-	bus := &commentEventBus{}
+	users := userstore.NewSQLiteStore(db)
+	topics := topicstore.NewSQLiteStore(db)
 
 	extractUser := func(r *http.Request) (string, bool) {
 		uid := middleware.GetUserIDFromContext(r)
@@ -32,10 +29,10 @@ func initComment(db database.DB) *commenttransport.Handler {
 
 	return commenttransport.NewHandler(
 		extractUser,
-		commentcommands.NewCreateCommentHandler(store, bus),
+		commentcommands.NewCreateCommentHandler(store, bus, users, topics),
 		commentcommands.NewUpdateCommentHandler(store),
 		commentcommands.NewDeleteCommentHandler(store),
-		commentcommands.NewCastCommentVoteHandler(store, bus),
+		commentcommands.NewCastCommentVoteHandler(store, bus, users),
 		commentcommands.NewDeleteCommentVoteHandler(store, bus),
 		commentqueries.NewGetCommentByIDResolver(store),
 		commentqueries.NewGetCommentByIDWithVotesResolver(store),
