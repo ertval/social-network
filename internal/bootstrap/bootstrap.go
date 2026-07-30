@@ -69,7 +69,7 @@ func Bootstrap(db database.DB, cfg *config.ServerConfig) *App {
 	oauthHandler, legacyOAuth := initOAuth(db, coreSession, cfg.OAuth, cfg.OAuth.FrontendCallbackURL)
 
 	return &App{
-		User:           initUser(db, coreSession),
+		User:           initUser(db, coreSession, eventbus),
 		Follow:         initFollow(db, eventbus),
 		Chat:           initChat(db, hub, repos.UserRepo),
 		Comment:        initComment(db, eventbus),
