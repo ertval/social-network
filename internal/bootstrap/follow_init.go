@@ -30,7 +30,7 @@ func initFollow(db database.DB, bus eventbus.EventBus) *followtransport.Handler 
 	return followtransport.NewHandler(
 		extractUser,
 		followcommands.NewFollowUserHandler(store, privacy, bus, users),
-		followcommands.NewUnfollowUserHandler(store, bus, users),
+		followcommands.NewUnfollowUserHandler(store, bus),
 		followcommands.NewAcceptRequestHandler(store, bus, users),
 		followcommands.NewDeclineRequestHandler(store, bus, users),
 		followqueries.NewGetFollowersResolver(store),
