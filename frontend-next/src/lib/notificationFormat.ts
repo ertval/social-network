@@ -41,7 +41,7 @@ export function getNotificationMessage(n: Notification): string {
     case 'group_join_declined':
       return `${name} declined your group join request`;
     case 'event':
-      return n.content_text || `${name} created a new event`;
+      return `${name} created a new event :"${n.content_text}"`;
     case 'post':
       return `${name} created a new post`;
     default:

@@ -114,7 +114,7 @@ func (c *Consumer) handleEvent(env EventEnvelope, msg eventbus.Message) {
 		notif := env.ToNotification()
 		notif.RecipientID = groupMember
 		if err := c.repo.Create(context.Background(), notif); err != nil {
-			c.log.Error("failed to create join request notification", "recipient", groupMember, "error", err)
+			c.log.Error("failed to create event created notification", "recipient", groupMember, "error", err)
 			_ = msg.Nack(false)
 			return
 		}

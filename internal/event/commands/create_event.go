@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -31,7 +32,7 @@ var (
 
 type GroupMemberChecker interface {
 	IsMember(ctx context.Context, groupID, userID string) (bool, error)
-	GetGroupMembers(ctx context.Context, groupID string) ([]string, error)
+	GetGroupMembers(ctx context.Context, creatorID, groupID string) ([]string, error)
 }
 
 type CreateEventCommand struct {
@@ -127,14 +128,17 @@ func (h *CreateEventHandler) Execute(ctx context.Context, cmd CreateEventCommand
 		return nil, nil, err
 	}
 
+	fmt.Println("hello1")
 	actor, err := h.users.GetByID(ctx, cmd.UserID)
 	if err != nil {
 		return nil, nil, err
 	}
-	recipients, err := h.member.GetGroupMembers(ctx, cmd.GroupID)
+	fmt.Println("hello2")
+	recipients, err := h.member.GetGroupMembers(ctx, cmd.UserID, cmd.GroupID)
 	if err != nil {
 		return nil, nil, err
 	}
+	fmt.Println("hello3")
 
 	payload, _ := json.Marshal(eventbus.Notification{
 		Type:               eventbus.EventEvent,

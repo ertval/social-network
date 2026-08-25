@@ -40,7 +40,7 @@ func (f *fakeMemberChecker) IsMember(_ context.Context, _, _ string) (bool, erro
 	return f.isMember, f.err
 }
 
-func (f *fakeMemberChecker) GetGroupMembers(_ context.Context, _ string) ([]string, error) {
+func (f *fakeMemberChecker) GetGroupMembers(_ context.Context, _, _ string) ([]string, error) {
 	return nil, nil
 }
 

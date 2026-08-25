@@ -74,11 +74,11 @@ func (c *eventGroupRoleChecker) GetMemberRole(ctx context.Context, groupID, user
 	return role, nil
 }
 
-func (c *groupMemberChecker) GetGroupMembers(ctx context.Context, groupID string) ([]string, error) {
+func (c *groupMemberChecker) GetGroupMembers(ctx context.Context, creatorID, groupID string) ([]string, error) {
 	var users []string
 	rows, err := c.db.QueryContext(
 		ctx,
-		`SELECT user_id FROM group_members WHERE group_id = ?)`,
+		`SELECT user_id FROM group_members WHERE group_id = ?`,
 		groupID,
 	)
 	if err != nil {
@@ -90,7 +90,9 @@ func (c *groupMemberChecker) GetGroupMembers(ctx context.Context, groupID string
 		if err := rows.Scan(&userID); err != nil {
 			return nil, err
 		}
-		users = append(users, userID)
+		if userID != creatorID {
+			users = append(users, userID)
+		}
 	}
 	return users, rows.Err()
 }

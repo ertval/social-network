@@ -130,6 +130,8 @@ func (s *SQLiteStore) CreateOptions(ctx context.Context, opts []event.Option) er
 		args = append(args, o.ID, o.EventID, o.Label)
 	}
 	query += strings.Join(placeholders, ", ")
+	fmt.Println(query)
+	fmt.Println(args)
 	_, err := s.db.ExecContext(ctx, query, args...)
 	return err
 }
