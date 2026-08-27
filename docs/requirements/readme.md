@@ -236,6 +236,7 @@ Every other notification created by you that isn't on the list is welcomed too.
 - [sqlite3](https://github.com/mattn/go-sqlite3)
 - [bcrypt](https://pkg.go.dev/golang.org/x/crypto/bcrypt)
 - [gofrs/uuid](https://github.com/gofrs/uuid) or [google/uuid](https://github.com/google/uuid)
+- [golangMQSDK](https://github.com/danielkotsi/golangMQSDK) — *Architectural Note: Added intentionally as the intra-system message queue SDK for decoupled communication between the core backend and the notifications microservice.*
 
 This project will help you learn about:
 

@@ -28,7 +28,8 @@ const (
 
 	EventProfileUpdate = "profile.updated"
 
-	EventEvent = "event"
+	EventEvent       = "event"
+	EventRSVPCreated = "event.rsvp.created"
 )
 
 const (

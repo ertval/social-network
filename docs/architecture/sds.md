@@ -784,10 +784,12 @@ A multi-tiered testing and validation pipeline ensures security, correctness, an
 
 ### 8.1 Docker Compose
 
-Two Docker images are built via `docker-compose.yml`:
+Four containers are orchestrated via `docker-compose.yml`:
 
-- **backend**: Go server on port `8080`, SQLite volume mounted at `./data:/app/data`
+- **backend** (`forum`): Single production Go server on port `8080` (`internal/core/server` serving REST API and live realtime WebSocket hub `internal/core/realtime`), SQLite volume mounted at `./db/data:/app/data`
 - **frontend**: Next.js app on port `3001`
+- **notifications**: External notifications microservice (`services/notifications` on port `8081` for SSE streaming, proxied by frontend at `/notifications-api`)
+- **broker**: Event broker (`golangmq` on port `5672`)
 
 ### 8.2 Build Script (Bonus Feature)
 
@@ -797,10 +799,4 @@ A convenience script `scripts/docker-build.sh` automates image building and cont
 #!/bin/sh
 docker compose build --parallel
 docker compose up -d
-```
-
-mpose up -d
-
-```
-
 ```

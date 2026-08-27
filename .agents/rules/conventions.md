@@ -128,7 +128,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
   - Runs Go verification gates: `go run cmd/gates/main.go --all --plain` (14 gates: stack, branch, format, lint, go-test, coverage, layout, boundaries, DAG, TDD, migrations, security, scope-drift, frontend).
 - **D5 boundary check**:
   ```
-  grep -rn 'import' internal/*/transport/ internal/*/store/ | grep 'internal/' | grep -v 'platform/' | grep -v 'pkg/' | grep -v 'infra/'
+  grep -rn 'import' internal/*/transport/ internal/*/store/ | grep 'internal/' | grep -v 'platform/' | grep -v 'pkg/'
   ```
 - **Go verification gates** (`cmd/gates/main.go`). See [README](../../internal/gates/README.md) for full catalog, file map, and architecture:
   | Gate           | Check                                   | Tool/Fallback                |
@@ -164,7 +164,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
     - `ekaramet/S1-BE-05-db-factory`
     - `dkotsi/S3-FE-14-follow-button`
     - `smichail/42-oauth-scan-fix`
-- **Commits**: Conventional Commits. Scopes: `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `dev`, `gates`. (`vote` absorbed into `topic/` and `comment/`.)
+- **Commits**: Conventional Commits. Scopes: `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `notification`, `settings`, `audit`, `skills`, `dev`, `gates`. (`vote` absorbed into `topic/` and `comment/`.)
 - **PR template**: copy `.github/PULL_REQUEST_TEMPLATE.md` → `.git/PR_DESCRIPTION.md`, fill in.
 
 <!-- @section:rules-git:end -->

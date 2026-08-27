@@ -33,17 +33,3 @@ type Repository interface {
 type UserPrivacyChecker interface {
 	IsPrivate(ctx context.Context, userID string) (bool, error)
 }
-
-var _ UserPrivacyChecker = (*PrivacyStub)(nil)
-
-type PrivacyStub struct{}
-
-func (p *PrivacyStub) IsPrivate(_ context.Context, _ string) (bool, error) {
-	return false, nil
-}
-
-type NoopEventBus struct{}
-
-func (n *NoopEventBus) Publish(_ context.Context, _ string, _ any) error {
-	return nil
-}

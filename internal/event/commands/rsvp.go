@@ -2,8 +2,11 @@ package commands
 
 import (
 	"context"
+	"encoding/json"
 
 	"social-network/internal/event"
+	"social-network/internal/platform/eventbus"
+	"social-network/internal/user"
 )
 
 // GroupMembershipChecker reports whether a user belongs to a group.
@@ -20,12 +23,16 @@ type RSVPCommand struct {
 type RSVPHandler struct {
 	repo   event.Repository
 	member GroupMembershipChecker
+	bus    eventbus.EventBus
+	users  user.Repository
 }
 
-func NewRSVPHandler(repo event.Repository, member GroupMembershipChecker) *RSVPHandler {
+func NewRSVPHandler(repo event.Repository, member GroupMembershipChecker, bus eventbus.EventBus, users user.Repository) *RSVPHandler {
 	return &RSVPHandler{
 		repo:   repo,
 		member: member,
+		bus:    bus,
+		users:  users,
 	}
 }
 
@@ -67,5 +74,27 @@ func (h *RSVPHandler) Execute(ctx context.Context, cmd RSVPCommand) error {
 		OptionID: cmd.OptionID,
 	}
 
-	return h.repo.UpsertRSVP(ctx, rsvp)
+	if err := h.repo.UpsertRSVP(ctx, rsvp); err != nil {
+		return err
+	}
+
+	actor, err := h.users.GetByID(ctx, cmd.UserID)
+	if err != nil {
+		return err
+	}
+
+	payload, _ := json.Marshal(eventbus.Notification{
+		Type:         eventbus.EventRSVPCreated,
+		RecipientID:  e.CreatorID,
+		ActorID:      cmd.UserID,
+		ActorName:    actor.Nickname,
+		ActorAvatar:  actor.AvatarPath,
+		ResourceType: eventbus.ResourceEvent,
+		ResourceID:   e.GroupID,
+		ContentText:  opt.Label,
+		EventID:      e.ID,
+	})
+	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, payload)
+
+	return nil
 }

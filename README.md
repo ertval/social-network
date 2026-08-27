@@ -149,7 +149,8 @@ graph TD
 ### 2. Business Logic & Feature Layer (Backend)
 
 - **Vertical Slices with CQRS (Port 8080)**: Organized under `internal/<feature>/`. Each slice wraps domain entities, CQRS commands/queries, HTTP/WebSocket transports, and SQLite storage implementations.
-- **Cross-Cutting Core**: Reusable utilities, session tracking, WebSocket hubs, and route routers live under `internal/core/`.
+- **Cross-Cutting Core**: Single production HTTP server (`internal/core/server`), live realtime WebSocket hub (`internal/core/realtime`), and session tracking under `internal/core/`.
+- **Notifications Microservice**: Dedicated standalone service (`services/notifications` on port 8081) streaming real-time notifications via SSE.
 
 ### 3. Decoupled Platform Services
 

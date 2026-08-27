@@ -36,7 +36,7 @@ func initEvent(db database.DB, bus eventbus.EventBus, logger logger.Logger) *eve
 		userLookup,
 		eventcommands.NewCreateEventHandler(store, groupMember, bus, users),
 		eventcommands.NewUpdateEventHandler(store, groupRole),
-		eventcommands.NewRSVPHandler(store, groupMember),
+		eventcommands.NewRSVPHandler(store, groupMember, bus, users),
 		eventqueries.NewListGroupEventsResolver(store, groupMember),
 		eventqueries.NewListEventRSVPsResolver(store, groupMember),
 		logger,

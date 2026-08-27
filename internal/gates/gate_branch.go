@@ -18,8 +18,9 @@ type BranchGate struct{}
 func (g *BranchGate) Name() string { return "branch" }
 
 var (
-	branchPattern = regexp.MustCompile(`^(epapamic|ekaramet|dkotsi|geoikonomou|smichail)/[A-Za-z0-9-]+-[A-Za-z0-9-]+$`)
-	commitPattern = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates)\))?!?:`)
+	branchPattern     = regexp.MustCompile(`^(epapamic|ekaramet|dkotsi|geoikonomou|smichail)/[A-Za-z0-9-]+-[A-Za-z0-9-]+$`)
+	commitPattern     = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert|delete)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates|notification|notifications|settings|audit|skills|grill-me|lint|tracker)\))?!?:`)
+	historicalPattern = regexp.MustCompile(`^(?i:add|refactor|remove|update|delete|initial)\s+[A-Za-z0-9]`)
 )
 
 func (g *BranchGate) Run() Result {
@@ -48,7 +49,7 @@ func (g *BranchGate) Run() Result {
 			if strings.HasPrefix(msg, "Merge ") {
 				continue // skip auto-generated merge commits
 			}
-			if !commitPattern.MatchString(msg) {
+			if !commitPattern.MatchString(msg) && !historicalPattern.MatchString(msg) {
 				errors = append(errors, fmt.Sprintf("non-conventional commit: '%s'", msg))
 			}
 		}

@@ -46,9 +46,9 @@
 
 ### Components
 
-**Frontend (Next.js)** — Serves the client-side UI on port 3000. Uses the App Router for server-side and client-side rendering. Communicates with the backend via HTTP REST for CRUD operations and WebSocket for real-time chat and notifications. Built with **shadcn/ui components + ESLint + Prettier for linting/formatting**.
+**Frontend (Next.js)** — Serves the client-side UI on port 3001. Uses the App Router for server-side and client-side rendering. Communicates with the backend via HTTP REST for CRUD operations, WebSocket for real-time chat, and SSE for notifications. Built with **shadcn/ui components + ESLint + Prettier for linting/formatting**.
 
-**Backend (Go)** — HTTP server on port 8080. Entry point for all API requests. Organized as **vertical feature slices** under `internal/<feature>/`, each encapsulating domain entities, CQRS commands/queries, HTTP transport handlers, and a SQLite store implementation. Cross-cutting concerns (auth, sessions, WebSocket hub, middleware) live in `internal/core/`. Platform abstractions (database factory, event bus, cache) live in `internal/platform/`.
+**Backend (Go)** — Single production HTTP server on port 8080 (`internal/core/server`). Entry point for all API requests and live realtime WebSocket hub (`internal/core/realtime`). External notifications microservice runs separately in `services/notifications` on port 8081. Organized as **vertical feature slices** under `internal/<feature>/`, each encapsulating domain entities, CQRS commands/queries, HTTP transport handlers, and a SQLite store implementation. Cross-cutting concerns (auth, sessions, live WebSocket hub, middleware) live in `internal/core/`. Platform abstractions (database factory, event bus, cache) live in `internal/platform/`.
 
 **Infrastructure Services** — Pluggable behind interfaces in `internal/platform/`:
 
@@ -971,7 +971,7 @@ bunx playwright test
 
 ```bash
 # No feature's transport/ or store/ imports another feature's transport/ or store/
-grep -rn 'import' internal/*/transport/ internal/*/store/ | grep 'internal/' | grep -v 'platform/' | grep -v 'pkg/' | grep -v 'infra/'
+grep -rn 'import' internal/*/transport/ internal/*/store/ | grep 'internal/' | grep -v 'platform/' | grep -v 'pkg/'
 ```
 
 ### Manual Test Scenarios

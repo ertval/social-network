@@ -56,7 +56,7 @@ This runs:
 
 ### 2. Build and Start the Environment
 
-Launch the local Docker containers (running Go backend, Next.js frontend, and persistent SQLite database):
+Launch the local Docker containers (running Go backend API on `:8080`, Next.js frontend on `:3001`, notifications microservice on `:8081`, and message broker on `:5672`):
 
 ```bash
 make dev
@@ -81,7 +81,7 @@ We support Docker Compose configurations for both hot-reloading development and 
 
 ### Start Dev Services (With Hot-Reload)
 
-Starts the backend on port `8080` and frontend on port `3001` with volume mounts to reload on code changes:
+Starts the single production Go server on port `8080` (`internal/core/server` with realtime WebSocket hub `internal/core/realtime`), Next.js frontend on port `3001`, notifications service on port `8081`, and broker on port `5672` with volume mounts to reload on code changes:
 
 ```bash
 make docker-dev
