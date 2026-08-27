@@ -4,20 +4,7 @@ Guidelines, rules, and configuration tracking for AI agents operating in this re
 
 ---
 
-## 1. RTK - Rust Token Killer
-
-All shell commands MUST be prefixed with the `rtk` command to optimize context size and minimize token consumption:
-
-- **Rule**: Use `rtk <command>` instead of raw shell commands.
-- **Examples**:
-  - `rtk git status`
-  - `rtk bash hello_devops_test.sh`
-  - `rtk ls -la`
-- **Savings**: Run `rtk gain` to view cumulative token savings in this session.
-
----
-
-## 2. Karpathy Guidelines
+## 1. Karpathy Guidelines
 
 Follow the 4 principles of software engineering to minimize coding errors (see details in the local karpathy-guidelines skill) (@.agents/skills/karpathy-guidelines/SKILL.md):
 
