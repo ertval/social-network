@@ -11,8 +11,8 @@
 
 | Check (executed) | Result |
 | :--- | :--- |
-| `go run cmd/gates/main.go --all` | **12 PASS / 2 FAIL** — `branch` gate fails (24 non-conventional commits) and `frontend` gate fails (broken test suite, see below) |
-| `bun run --cwd frontend-next test` (vitest) | **FAIL** — **20/21 files fail, 92/121 tests fail** with `TypeError: React.act is not a function` (`react-dom-test-utils` production path via `@testing-library/react` — React version / testing-library incompatibility) |
+| `go run cmd/gates/main.go --all` / `make gates` | **13 PASS / 1 FAIL** — only `branch` gate fails (24 non-conventional commits). `frontend` gate currently **PASSES** when run via the Go gate (`ExecCommand` without `NODE_ENV`) — all 4 frontend sub-checks green |
+| `bun run --cwd frontend-next test` (direct shell) | **FAIL** — **20/21 files fail, 92/121 tests fail** with `TypeError: React.act is not a function`. **Root cause: `bun run` sets `NODE_ENV=production` in a shell, and React 19.2.4's production build does not export `act`** — RTL act-compat falls back to `react-dom/test-utils.act`, which itself calls the missing `React.act`. **With `NODE_ENV=development` all 21 files / 121 tests PASS**; version alignment (react/react-dom 19.2.4 + RTL 16.3.2 + vitest 4.1.9) is already correct. **Latent gate gap:** the Go gate inherits a clean env (no `NODE_ENV`) so it masks the bug — if CI or a child shell exports `NODE_ENV=production`, the gate will flip to FAIL. Fix: `NODE_ENV=development` in `frontend-next/package.json:15` test script |
 | `go test $(go list ./... \| grep -v test/integration)` | **PASS** — **50 packages PASS, 0 FAIL** (all non-integration packages green) |
 | `go test ./test/integration -v` | **FAIL** — `TestNotificationFlow` needs live broker `localhost:5672` — expected without Docker |
 | `grep 'func Benchmark' --include='*.go'` | **0 matches** — benchmark suite absent |
@@ -28,7 +28,7 @@
 - **Bootstrap is fully wired** — DB-backed privacy adapter, real follow connectivity checks, real `eventbus.GoBroker` everywhere. Only `event/commands/rsvp.go` still publishes nothing.
 - **Registration & image validation are complete** — `RegisterCommand` includes `AboutMe` + `AvatarData` with `imgutil.AllowedImageTypes`; topic/comment/group creation validate image headers.
 - **Docker multi-container Done** — `Dockerfile` (Go backend) + `Dockerfile.frontend` (Next.js multi-stage Bun) + 4-service `docker-compose.yml` (forum:8080, frontend:3001, broker:5672, notifications:8081).
-- **`branch` gate failure is 24 commits** — the `notification`, `settings`, `audit` scopes are not in the `gate_branch.go:22` allow-list (`user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates`), plus 3 non-conventional subjects (`Refactor code structure...`, `delete:`, `Remove deprecated...`) and 1 merge commit.
+- **`branch` gate failure is 24 commits** — the `notification`/`notifications`, `settings`, `audit` scopes are not in the `gate_branch.go:22` allow-list (`user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates`), plus 3 non-conventional subjects (`Refactor code structure...`, `delete:`, `Remove deprecated...`). Merge commits are skipped by the gate (`gate_branch.go:46-47`)
 
 ---
 
@@ -40,7 +40,7 @@ Legend: *Code Status* = what exists in repo today. *Sync* compares code state vs
 | :--- | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
 | S0 | `S0-SD-01` | golangci-lint Config | **Done** | `[x]` | ✅ Sync | Passed | `.golangci.yml` ver 2, `go "1.25"` (line 4), `depguard` D5 rules `d5_commands_queries`/`d5_transport`/`d5_store`, `revive` — verified |
 | S0 | `S0-SD-02` | Docker Compose Dev Env | **Done (minor drift)** | `[ ]` | ⚠️ **Drift** | 🟡 Low | `docker-compose.yml` has **4 services**: `forum:8080`, `frontend:3001` via `Dockerfile.frontend`, `broker:5672`, `notifications:8081` via `Dockerfile.notifications`. `docker-compose.dev.yml` mounts `db/migrations`+`db/seeds`. **Drift:** spec wanted `frontend-next/Dockerfile` + `frontend:3000`, actual is `Dockerfile.frontend` + `frontend:3001`. No `scripts/docker-build.sh` |
-| S0 | `S0-SD-03` | CI Pipeline, Gates & Hooks | **Done** | `[ ]` | ⚠️ **Drift** | Passed* | `cmd/gates/main.go` registers **14 gates**; `internal/gates/*`; `lefthook.yml` pre-commit/pre-push. *Gate suite currently 12/14 due to `branch` + `frontend` failures (see §4.5) |
+| S0 | `S0-SD-03` | CI Pipeline, Gates & Hooks | **Done** | `[ ]` | ⚠️ **Drift** | Passed* | `cmd/gates/main.go` registers **14 gates**; `internal/gates/*`; `lefthook.yml` pre-commit/pre-push. *Gate suite currently 13/14 — only `branch` fails (see §4.5); direct `bun run` shell still FAILs until env fix |
 | S0 | `S0-SD-04` | Dev Environment Docs | **Done** | `[x]` | ✅ Sync | Passed | `docs/architecture/DEVELOPMENT.md` exists |
 | S1 | `S1-SD-05` | Platform: Database Seeding (000009) | **Done (with dual path)** | `[ ]` | ⚠️ Drift | 🟢 Low | `init.go:Seed()` gated by `DB_SEED_ON_START` (default **true**, `config.go:142`) reads `db/seeds/dev_data.sql`; **and** migration `000009_seed_data.up.sql` (**142 lines**) applies demo data via migrator. `make seed` (`Makefile:296`) rebuilds the DB from scratch (`schema.sql` + `indexes.sql`, lines 297–298) then seeds via `sqlite3 < db/seeds/dev_data.sql` (line 299) — destructive |
 | S1 | `S1-SD-06` | API Mocking Service | **Partially Done** | `[ ]` | ✅ Sync | 🔶 Medium | 7 fixture files `frontend-next/src/mocks/` (`users.ts`, `posts.ts`, `groups.ts`, `comments.ts`, `group-*.ts`); `msw` absent from `frontend-next/package.json` |
@@ -121,7 +121,7 @@ Notes:
 
 - WS handshake (`ws.go`) checks auth+origin, not follow-gating; follow-gating is enforced per message in `chat/commands/message_gate.go`.
 - `services/notifications/{cmd,internal}` consumes `notifications.exchange` via `golangMQSDK` and serves SSE on `:8081`. Integration test `test/integration/notification_flow_test.go` verifies this end-to-end but requires a live broker.
-- `internal/core/realtime/` (`hub.go`, `router.go`, `client.go`, `types.go`, plus `realtimecontract/` subpackage and `router_test.go`) is the live production hub, wired in `bootstrap/realtime_init.go` (`WithRealtime` option defined in `ws.go:22`, called at `cmd/server/main.go:31`).
+- `internal/core/realtime/` (`hub.go`, `router.go`, `client.go`, `types.go`, plus `realtimecontract/` subpackage and `router_test.go`) is the live production hub, wired in `bootstrap/realtime_init.go` (`WithRealtime` option defined in `internal/core/server/ws.go:22`, called at `cmd/server/main.go:31`).
 
 ### 4.2 Bootstrap wiring
 
@@ -147,8 +147,8 @@ The topic store itself is correct: `internal/topic/store/sqlite.go:46` sets `t.I
 
 ### 4.5 Gates detail
 
-- **Frontend gate:** `bun run --cwd frontend-next test` currently **FAILS** — 20/21 test files fail, 92/121 tests fail with `TypeError: React.act is not a function` (`react-dom/test-utils` production path via `@testing-library/react`; React version / testing-library incompatibility). This is a fresh regression: the suite passed (21 files / 121 tests) at the time the matrix below was verified.
-- **`branch` gate is a failure (24 commits):** `gate_branch.go:22` allow-list `user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates` rejects `notification`, `settings`, and `audit` scopes. On `main..HEAD`, **24 commits** fail the gate's regex: 15× `feat/fix/chore(notification):...` (with prose-style subjects), `feat(audit)` ×3, `feat(settings)` ×1, `delete:` ×1, `Remove deprecated...` ×1, `Refactor code structure...` ×1, `chore(platform):added a logger...` ×1 (malformed subject), and the merge commit. Any CI run with `--all` stays ≤13/14 until the scope list is amended (add `notification`, `settings`, `audit`) or history is rebased.
+- **Frontend gate vs direct `bun run`:** `bun run --cwd frontend-next test` in a **shell** currently **FAILS** — 20/21 test files fail, 92/121 tests fail with `TypeError: React.act is not a function`. **Root-caused: `bun run` in a shell sets `NODE_ENV=production`; React 19.2.4's production build omits the `act` export, so `@testing-library/react`'s act-compat falls back to `react-dom/test-utils.act`, which itself calls the missing `React.act`.** With `NODE_ENV=development` all 121 tests pass (verified under both env values, including an isolated single-file run). **However, the Go gate currently PASSES** — `internal/gates/gate_frontend.go` runs `ExecCommand("bun","run","test")` without an explicit env, so it inherits no `NODE_ENV` from Go and avoids the production path; `go run cmd/gates/main.go --gate frontend` → PASS and `make gates` is **13/14** (only `branch` fails). **Latent gap:** if CI or a parent shell exports `NODE_ENV=production`, the gate will flip to FAIL. Fix is still environmental: set `NODE_ENV=development` in `frontend-next/package.json:15` (`"test": "NODE_ENV=development vitest run"`) so both shell and gate are deterministic.
+- **`branch` gate is a failure (24 commits):** `gate_branch.go:22` allow-list `user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates` rejects `notification`/`notifications`, `settings`, and `audit` scopes. On `main..HEAD`, **24 commits** fail the gate's regex (verified by re-running the exact pattern against `git log --format='%s' main..HEAD`; merge commits are skipped at `gate_branch.go:46-47`): 15× `feat/fix/chore(notification):...`, 1× `fix(notifications):...` (plural — also rejected), 3× `feat(audit)`, 2× `feat(settings)`, plus `delete:`, `Remove deprecated...`, `Refactor code structure...`. Any CI run with `--all` stays ≤13/14 until the scope list is amended (add `notification`, `settings`, `audit`) or history is rebased.
 - **`go-test` gate scope:** `internal/gates/features.go:NewPkgs` lists 14 packages — it **does not** include `test/integration`, so `go-test` PASS while `go test ./test/integration` FAIL (broker) is consistent, not a gate bug. Nonexistent `storecontracts` is excluded via `gate_layout.go:21` skip.
 - **`stack` gate nuance:** `gate_stack.go:checkDatabase` (`gate_stack.go:154-159`) checks `.env` `DB_PRAGMA` for WAL + `_busy_timeout=5000`. `.env` and `.env.example` have it; `docker-compose.yml:27` omits `_busy_timeout=5000` (`DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL"`). Container env would fail the pragma check if extended — gap persists.
 
@@ -176,49 +176,130 @@ The topic store itself is correct: `internal/topic/store/sqlite.go:46` sets `t.I
 
 All request/response mismatches between `frontend-next/src/lib/api.ts` and `internal/*/transport/` are resolved (~35 verified across: delete/vote query params, event/group/chat routes, register `dateOfBirth`, login `/me` profiles, response shapes with string ids and nested users, pagination envelope `{ data, page, pageSize, totalCount, totalPages }`, group invitations/join requests, event attendees, follow requests/status, search, group post votes/comments multipart, chat envelopes/history). `docs/synchronization-mismatches.md` lists **zero open items** — note its own preamble ("only unresolved mismatches are listed below") is stale relative to its all-resolved body.
 
-**Strategy incurred:** Backend adapted to frontend — backend returns `PaginatedResponse` flat envelope everywhere; field mapping/pagination unwrap is inlined in `frontend-next/src/lib/api.ts` (667 lines; `{data}` unwrap at :134/:647) and page components — there is no dedicated `transformers.ts`.
+**Strategy incurred:** Backend adapted to frontend — backend returns `PaginatedResponse` flat envelope everywhere; field mapping/pagination unwrap is inlined in `frontend-next/src/lib/api.ts` (667 lines; `{data}` unwrap at :133/:646, return at :134/:647) and page components — there is no dedicated `transformers.ts`.
 
 **Implication for S6-SD-26/34:** The next.js frontend is fully built — API client, real pages (`/` feed, `/profile/[id]`, `/groups` + `/groups/[id]`, `/post/[id]`, `/create`, `/login`, `/register`, `/auth/callback`), realtime helpers in `src/lib/` (`ws.ts`, `notificationStream.ts`, `useGroupPresence.ts`) and chat components (`components/features/chat/*`, `groups/GroupChatRoom`). Chat is a layout-mounted `ChatWidget`; events are an `EventsTab` inside the group page (no dedicated chat/events routes). What remains is **verification** (Playwright, a11y, perf, health probes).
 
 ---
 
-## 7. Actionable Roadmap (ordered so earlier items unblock later verification)
+## 7. Actionable Roadmap
 
-### Phase A — Restore red→green (do first)
+Split into two work streams with a hard ordering: **Stream 1 repairs the shared codebase and tooling we own as DevOps/SD-QA** (gates, deps, infra, docs — none of it is ticket work, all of it unblocks green CI), then **Stream 2 executes our SD-QA tickets from the tracker** (`docs/sprints/ticket-tracker.md`). Do not start Stream 2 items until their Stream 1 prerequisites are green; each item lists its exact targets and done-criteria so it can be picked up and verified independently.
 
-0. **Fix the broken frontend test suite** — `bun run --cwd frontend-next test` fails 92/121 tests with `TypeError: React.act is not a function` (`@testing-library/react` ↔ React version incompatibility resolved through `react-dom/test-utils`). Align React / react-dom / @testing-library/react versions, then restore the `frontend` gate to PASS.
+---
 
-1. **Close the loop on S2-SD-07/08 contract tests.** Create `internal/user/store/sqlite_migration_test.go` + `internal/topic/store/sqlite_migration_test.go` as explicit contract wrappers asserting the current stores against the frozen migration schema, OR update the ticket descriptions to record that contract parity is now via standalone store tests (598/426+261 lines). Then reconcile tracker: either create files and keep `[x]` for S2-SD-08, or unchecked until created.
-2. **Fix `branch` gate failure (24 commits).** Either: (a) amend `gate_branch.go:22` scope allow-list to add `notification`, `settings`, and `audit` (recommended — these are vertical-slice scopes that emerged after gate creation), or (b) rebase and rewrite the failing commits to allowed scopes. Re-run `go run cmd/gates/main.go --all` until **14/14**.
-3. **Reconcile the tracker** (after 1–2): Mark `[x]` for `S0-SD-02`, `S0-SD-03`, `S1-SD-05`, `S3-SD-11`, `S5-SD-18`, `S5-SD-19`, `S6-SD-24`, `S6-SD-26` (all verified Done/minor-drift-corrected).
+### Stream 1 — General codebase repair (prerequisites; owns red→green)
 
-### Phase B — Compliance corrections (small, surgical)
+#### 1.1 Restore the CI gates to 14/14
 
-4. **Remove or allow-list `danielkotsi/golangMQSDK`** in `go.mod` + `services/notifications/go.mod`: either replace `internal/platform/eventbus/goMQ.go` with a compliant transport, or formally amend the allowed-package rule before shipping.
-5. **Add missing RSVP publish** — wire `eventbus.EventBus` into `internal/event/commands/rsvp.go` and publish `event.rsvp.created` (same pattern as `create_event.go:150`).
-6. **Add `_busy_timeout=5000` to `docker-compose.yml:27` DB_PRAGMA** so container env matches the `StackGate` expectation; optionally extend `StackGate` to assert `SetMaxOpenConns(1)` at AST level.
-7. **(Optional) Align 12-factor port:** expose `frontend:3000` vs `3001` as per `S0-SD-02` spec, or document that 3001 is intentional and update spec.
+1. **Fix the latent `bun run` env bug (direct shell FAIL, gate currently masked).**
+   - *Problem:* `bun run --cwd frontend-next test` in a **shell** fails 20/21 files, 92/121 tests with `TypeError: React.act is not a function`. **Root-caused: `bun run` in a shell sets `NODE_ENV=production`, and React 19.2.4's production build does not export `act`** — `@testing-library/react`'s act-compat detects the missing export and falls back to `react-dom/test-utils.act`, which itself calls `React.act` → TypeError. Dependency versions are **already aligned** (react 19.2.4, react-dom 19.2.4, `@testing-library/react` 16.3.2, vitest 4.1.9) — no version changes or dedupe needed. **Note:** the Go gate currently masks this (`13/14` — `branch` only fails) because `ExecCommand` inherits no `NODE_ENV`; `NODE_ENV=production go run --gate frontend` → FAIL, confirming the latent gap.
+   - *How:* make the test script run in development mode: in `frontend-next/package.json:15` change `"test": "vitest run"` to `"test": "NODE_ENV=development vitest run"` (or export `NODE_ENV` in `internal/gates/gate_frontend.go`'s cmd env so the gate is self-contained). Verify with `bun run --cwd frontend-next test` — this exact change was validated: 121/121 tests pass under `NODE_ENV=development`.
+   - *Done when:* `go run cmd/gates/main.go --gate frontend` → PASS (already PASS via the gate today at 13/14, but direct `bun run` in a shell is still FAIL until the env fix lands).
 
-### Phase C — Architectural cleanup
+2. **Fix the `branch` gate (24 non-conventional commits).**
+   - *Problem:* `internal/gates/gate_branch.go:22` scope allow-list (`user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates`) rejects the newer vertical-slice scopes. Failures on `main..HEAD` (verified by re-running the exact regex against commit subjects; merge commits skipped per `gate_branch.go:46-47`): 15× `feat/fix/chore(notification):...`, 1× `fix(notifications):...` (plural — also rejected), 3× `feat(audit)`, 2× `feat(settings)`, 1× `delete:`, 1× `Remove deprecated...`, 1× `Refactor code structure...`.
+   - *How (pick one):* (a) **Recommended — amend the allow-list**: add `notification`, `settings`, `audit` to the regex in `gate_branch.go:22`; this reflects scopes that legitimately emerged after the gate was written. (b) Alternatively rebase/rewrite the 24 commits to allowed scopes + conventional subjects — clean history, but rewrites shared branch state, so coordinate with the team first.
+   - *Done when:* `go run cmd/gates/main.go --gate branch` → PASS and `--all` reaches 14/14.
 
-8. **Docs hygiene:** update any documentation referencing the deleted `internal/infra` or describing `core/realtime` as dead code — the realtime hub is live production code.
-9. **Graceful shutdown everywhere:** add WS draining (`hub.Close`, client write-deadline flush) on `core/server` (currently only `srv.Shutdown(10s)`, no WS drain).
-10. **Follow-gating on WS handshake (optional hardening):** currently `ws.go` checks auth+origin only; `message_gate` checks per-message. Add handshake-level `AreConnected` check if strict audit requires it.
+#### 1.2 Compliance corrections (surgical, no ticket scope)
 
-### Phase D — QA coverage build-out
+3. **Resolve the `danielkotsi/golangMQSDK` allowed-packages violation.**
+   - *Problem:* `go.mod:13` requires it **directly** (imported by `internal/platform/eventbus/goMQ.go:14-15`); it also appears `// indirect` in `services/notifications/go.mod:9`. The allow-list at `docs/requirements/readme.md:229-238` (stdlib, gorilla/websocket, golang-migrate/sql-migrate, sqlite3, bcrypt, uuid) does not include it.
+   - *How (decide, then execute one path):* (a) formally amend the allow-list in `docs/requirements/readme.md` and record the decision — cheapest, keeps the working broker transport; or (b) replace `internal/platform/eventbus/goMQ.go` with a compliant transport (stdlib AMQP 0-9-1 client or gorilla/websocket-based) and update `services/notifications` consumers — more work, keeps the requirements doc authoritative.
+   - *Done when:* either the allow-list names golangMQSDK with rationale, or `go mod graph`/imports show zero golangMQSDK references.
 
-11. **Playwright scaffold → real suites** — activate the declared `@playwright/test` dep; implement journeys for `S2-SD-10`, `S3-SD-14`, `S3-SD-15`, `S4-SD-17`, `S5-SD-20`, `S5-SD-21`, then `S6-SD-31..34` (E2E, a11y, perf, audit-compliance Playwright). Build `audit_compliance_test.go` (`S6-SD-25`) as automated assertions over §5's table.
-12. **Benchmarks (`S6-SD-23`):** add representative `Benchmark*` funcs (auth/session, topic create/list, comment votes, chat history) fed by `make ci-bench`.
-13. **Ops closure:** `/healthz` + `/readyz` on the production router (`S6-SD-27`); smoke script in `scripts/` (`S6-SD-30`); 12-factor env renames per spec (`DATABASE_DRIVER`/`DATABASE_DSN`/`PORT` replacing `SERVER_PORT`/`DB_PATH`/`CLIENT_PORT` — must follow S6-BE-102 per sprint dep warning) (`S6-SD-29`).
+4. **Align Docker compose env with the StackGate pragma expectation.**
+   - *Problem:* `docker-compose.yml:27` sets `DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL"` — missing `_busy_timeout=5000`, which `.env:21` / `.env.example:17` both have and `gate_stack.go:154-159` expects.
+   - *How:* append `&_busy_timeout=5000` to the compose `DB_PRAGMA` value. Optionally extend `StackGate` with an AST-level assertion of `SetMaxOpenConns(1)` so the runtime pragma set is fully gate-checked.
+   - *Done when:* `docker exec` into the forum container shows `PRAGMA busy_timeout` = 5000; compose diff reviewed.
+
+5. **Add the missing RSVP event publish.**
+   - *Problem:* `internal/event/commands/rsvp.go` (71 lines) performs `repo.UpsertRSVP` only (`:70`) — no `bus.Publish`; `event_init.go:39` constructs the handler without a bus. Every other event command publishes (`create_event.go:150` is the reference pattern).
+   - *How:* add `bus eventbus.EventBus` to `NewRSVPHandler`, wire it in `event_init.go`, publish `event.rsvp.created` after successful `UpsertRSVP` (mirror `create_event.go:150` routing/envelope), and extend the event command tests' `mockBus`/`spyBus` assertions.
+   - *Done when:* `go test ./internal/event/...` passes with a new test asserting the publish; `services/notifications` schema (`gobroker_schema.json`) lists the new routing key.
+
+6. **Dead-code sweep.**
+   - *Problem:* `PrivacyStub` / `NoopEventBus` still exist as unwired dead code in `internal/follow/follow.go:37-49` (zero instantiation sites).
+   - *How:* delete both types plus their interface satisfier var; run `go build ./...` and the lint gate.
+   - *Done when:* `grep -R 'PrivacyStub|NoopEventBus' --include='*.go'` → 0 hits repo-wide.
+
+#### 1.3 Documentation hygiene (docs we own)
+
+7. **Purge stale topology references from owned docs.**
+   - *How:* sweep `README.md`, `docs/architecture/{architecture,sds,DEVELOPMENT}.md`, `docs/architecture/target-architecture-with-phases.md`, `.agents/rules/conventions.md` for references to the deleted `internal/infra`, dual-server topologies, or `core/realtime` described as dead code (it is the live hub). Also fix the stale preamble in `docs/synchronization-mismatches.md:8` ("only unresolved mismatches are listed below" — the body lists zero open items).
+   - *Done when:* grep for `internal/infra` in docs returns only historical/changelog mentions; sync-mismatches preamble matches its body.
+
+8. **Reconcile the ticket tracker with verified reality** (do after 1.1–1.2, since some rows depend on those fixes).
+   - *How:* mark `[x]` in `docs/sprints/ticket-tracker.md` for `S0-SD-02`, `S0-SD-03`, `S1-SD-05`, `S3-SD-11`, `S5-SD-18`, `S5-SD-19`, `S6-SD-24`, `S6-SD-26` (all verified Done in §2). For `S2-SD-08` (inverse drift, tracker `[x]` but contract file absent): either uncheck it until Stream 2 delivers the file, or keep `[x]` after re-scoping the ticket description to "unit-store parity achieved" — never leave `[x]` on an unmet spec.
+   - *Done when:* every SD-QA row's checkbox matches its §2 Code Status; no `[x]` row lacks evidence.
+
+---
+
+### Stream 2 — SD-QA ticket implementation (tracker work, after Stream 1 is green)
+
+Execute in dependency order; each ticket cites its unblocking Stream 1 item.
+
+#### 2.1 Contract-test tickets (S2-SD-07, S2-SD-08, S3-SD-12)
+
+9. **`S2-SD-07` + `S2-SD-08` — user/topic contract test files.**
+   - *How:* create `internal/user/store/sqlite_migration_test.go` and `internal/topic/store/sqlite_migration_test.go` as contract wrappers asserting the live stores against the frozen migration schema (mirror the OAuth suite's structure: 327 lines, inline-DDL "new" schema vs baseline `000001`). Alternative: re-scope both tickets to "unit-store parity" and update descriptions — decide once, apply to both. Note the topic store's visibility suite (`sqlite_visibility_test.go`, 261 lines) already covers part of this.
+   - *Done when:* both files exist and pass; tracker rows reconciled per item 8; `go test ./internal/user/store/ ./internal/topic/store/` green.
+
+10. **`S3-SD-12` — comment slice contract test.**
+   - *How:* same pattern as item 9 on top of the existing `internal/comment/store/sqlite_test.go` (278 lines, unit coverage already present).
+   - *Done when:* contract file exists and passes; tracker row updated.
+
+#### 2.2 QA coverage build-out (S6 tickets)
+
+11. **`S6-SD-25` — audit-compliance automation (build this before the Playwright suites; it mechanizes §5).**
+   - *How:* implement `audit_compliance_test.go` as executable assertions over §5's compliance table — bcrypt cost ≥12 (AST or const check), WAL + busy_timeout + `SetMaxOpenConns(1)` in `sqlite.go`, allowed-packages scan of `go.mod`/`services/notifications/go.mod` against the readme allow-list, `ValidateImageHeader` presence at the four known call sites, registration struct fields. Register it in the gates runner so it protects regressions.
+   - *Done when:* the test fails if any §5 invariant regresses; wired into `make gates`.
+
+12. **`S2-SD-10`, `S3-SD-14`, `S3-SD-15`, `S4-SD-17`, `S5-SD-20`, `S5-SD-21` — E2E journey suites.**
+   - *How:* scaffold Playwright properly first — activate the declared-but-unused `"@playwright/test": "^1.61.0"`, add `frontend-next/playwright.config.ts`, wire a `test:e2e` script and compose-based webServer (frontend:3001 + forum:8080 + broker). Then implement per-journey specs: signup→feed (`S2-SD-10`), follow/relationship + notification delivery (`S3-SD-14`), post/comment notifications (`S3-SD-15`), groups workspace (`S4-SD-17`), real-time chat delivery (`S5-SD-20`), GitHub OAuth sign-in (`S5-SD-21`). Reuse `frontend-next/src/mocks/` fixtures only where a journey doesn't need the real backend; prefer full-stack runs against docker-compose for realism.
+   - *Depends on:* Stream 1 item 1 (frontend suite green) and a working compose stack.
+   - *Done when:* each journey spec passes against `docker-compose up`; zero `*.spec.ts` grep misses remain for these IDs.
+
+13. **`S6-SD-31..34` — full E2E, a11y, performance, audit Playwright suites.**
+   - *How:* build on item 12's scaffold — `S6-SD-31` aggregates the journeys into one CI-runnable suite; `S6-SD-32` adds axe-core a11y assertions over the real routes (`/`, `/profile/[id]`, `/groups`, `/login`, `/register`); `S6-SD-33` adds Lighthouse/perf budgets; `S6-SD-34` wraps the audit.md requirements as Playwright checks complementing item 11's backend assertions.
+   - *Done when:* all four tracker rows evidenced by passing suites in CI.
+
+14. **`S6-SD-23` — performance benchmarks.**
+   - *How:* add representative `func Benchmark*` targets — auth/session (bcrypt round-trip, session cookie issue/validate), topic create/list, comment votes, chat history pagination — in the owning packages' `_test.go` files; feed them through the existing `make ci-bench` target (`Makefile:210`).
+   - *Done when:* `make ci-bench` produces baselines; tracker row checked.
+
+#### 2.3 Ops closure (S6 infrastructure tickets)
+
+15. **`S6-SD-27` — health/readiness probes.**
+   - *How:* add `GET /healthz` (liveness) and `GET /readyz` (readiness: DB ping + broker dial) on the production router (`internal/core/server/routes.go`); keep `/api/v1/health` or alias it. Wire probes into `docker-compose.yml` healthchecks for forum + notifications.
+   - *Done when:* curl-able probes respond 200/503 correctly; compose `healthcheck:` blocks present.
+
+16. **`S6-SD-28` — graceful WS shutdown draining.**
+   - *How:* on shutdown, after `srv.Shutdown(ctx)` (`server.go:181`), close the realtime hub (`hub.Close`) with per-client write-deadline flush so in-flight WS frames drain; `realtime/client.go:89,100` already has `SetWriteDeadline` plumbing to build on.
+   - *Done when:* integration test or manual `docker-compose down`/SIGTERM shows clean client disconnects without frame loss warnings.
+
+17. **`S6-SD-29` — 12-factor config mappings.**
+   - *How:* rename env keys to spec (`DATABASE_DRIVER`, `DATABASE_DSN`, `PORT` replacing `SERVER_PORT`, `DB_PATH`, `CLIENT_PORT`) in `internal/config/config.go:130/140`, `.env*`, and all three Dockerfiles. **Must follow `S6-BE-102`** per the sprint-6 dependency warning — coordinate ordering with that ticket's owner.
+   - *Done when:* config tests pass with new keys; compose + Dockerfiles consistent; spec drift row `S6-SD-29` closed.
+
+18. **`S6-SD-30` — Docker smoke verification script.**
+   - *How:* add `scripts/docker-smoke.sh`: `docker-compose up -d --wait` (leverages item 15's healthchecks), then curl-probe `forum:8080/api/v1/health`, `frontend:3001`, `notifications:8081` SSE endpoint, and a broker round-trip; non-zero exit on any failure. Optionally add the missing `scripts/docker-build.sh` from `S0-SD-02`'s spec drift while in there.
+   - *Done when:* script runs green from a clean compose state; referenced in DEVELOPMENT.md.
+
+#### 2.4 Optional alignment
+
+19. **12-factor port alignment (S0-SD-02 / S6-SD-26 drift).** Expose `frontend:3000` instead of `3001` per spec, or document 3001 as intentional (legacy Go client port) and update the sprint-0 spec — pick one and close the drift in both ticket rows.
+20. **WS handshake follow-gating (hardening).** `ws.go` checks auth+origin only; `message_gate.go` enforces connectivity per message. Add a handshake-level `AreConnected` check only if the strict audit reading requires it — document the decision either way so the audit trail is closed.
 
 ---
 
 ## 8. Verification Appendix — executed commands & locations
 
-- `go run cmd/gates/main.go --all` (`cmd/gates/main.go`, `internal/gates/*`) — 12/14, `branch` fails with 24 commits, `frontend` fails (broken test suite)
-- `go run cmd/gates/main.go --gate frontend` — **FAIL** (test suite broken; React.act TypeError)
+- `go run cmd/gates/main.go --all` / `make gates` (`cmd/gates/main.go`, `internal/gates/*`) — **13/14**, only `branch` fails with 24 commits (verified `2026-08-27` on HEAD `8486d011`; earlier session reported 12/14 with `frontend` FAIL — `frontend` now PASS via the gate)
+- `go run cmd/gates/main.go --gate frontend` — **PASS** via the Go gate (`ExecCommand` without `NODE_ENV` → avoids production `act` path); **direct shell** `bun run --cwd frontend-next test` — **20/21 files FAIL, 92/121 tests FAIL** (`TypeError: React.act is not a function`)
 - `go run cmd/gates/main.go --gate go-test` — **PASS** (scope = `internal/gates/features.go:NewPkgs`, excludes `test/integration`)
-- `bun run --cwd frontend-next test` — `frontend-next/package.json:8` `vitest run` — **20/21 files FAIL, 92/121 tests FAIL** (`TypeError: React.act is not a function`); suite previously passed 21 files / 121 tests
+- `bun run --cwd frontend-next test` — `frontend-next/package.json:15` `vitest run` — shell: 20/21 files FAIL; `NODE_ENV=development bun run test` — **21 files / 121 tests PASS**; `NODE_ENV=production` gate run → FAIL, clean-env gate run → PASS. `npx vitest run src/app/page.test.tsx` under both `NODE_ENV` values isolates the production-build `act` omission. Installed versions verified identical (react/react-dom 19.2.4, RTL 16.3.2)
 - `go test $(go list ./... | grep -v test/integration) -v` — **50 packages PASS, 0 FAIL** (re-verified on HEAD `8486d011`)
 - `go test ./test/integration -v` — `TestNotificationFlow` fails without broker `localhost:5672` (hardcoded default at `internal/platform/eventbus/goMQ.go:18`; requires `docker-compose up broker`)
 - `grep 'func Benchmark' --include='*.go'` (0 hits), `grep 'healthz|readyz' --include='*.go'` (only `internal/core/server/routes.go:10` `/api/v1/health`), `grep 'golangMQSDK' go.mod:13` + `services/notifications/go.mod:9`
@@ -226,11 +307,11 @@ All request/response mismatches between `frontend-next/src/lib/api.ts` and `inte
 - `ls frontend-next/src/mocks/` (7 fixtures), `grep -R 'PrivacyStub|NoopEventBus'` (hits only as **dead code definitions** in `internal/follow/follow.go:37-49` and docs — zero instantiation sites), `grep -R 'followPrivacyAdapter|groupFollowChecker' bootstrap/`
 - `grep -R 'ValidateImageHeader' internal/topic/commands/create_topic.go:53 internal/comment/commands/create_comment.go:62 internal/group/commands/create_group_post.go:69`
 - `grep -R 'AvatarData|AboutMe' internal/user/commands/register.go:49 internal/user/transport/register.go:47`
-- `ls internal/infra` (does not exist), `ls internal/core/realtime` (hub.go, router.go, client.go, types.go + `realtimecontract/` + `router_test.go` — live; `WithRealtime` option defined in `ws.go:22`, called at `cmd/server/main.go:31`)
+- `ls internal/infra` (does not exist), `ls internal/core/realtime` (hub.go, router.go, client.go, types.go + `realtimecontract/` + `router_test.go` — live; `WithRealtime` option defined in `internal/core/server/ws.go:22`, called at `cmd/server/main.go:31`)
 - `internal/config/config.go:130/140` (`SERVER_PORT`/`DB_PATH` legacy keys), `docker-compose.yml:27` (`DB_PRAGMA` missing busy_timeout), `.golangci.yml:4` (`go "1.25"` + `depguard` D5), `internal/pkg/bcrypt/encryption.go:9` (cost 12)
 - `cat docker-compose.yml` (services: forum, frontend, broker, notifications), `ls Dockerfile*` (Dockerfile, Dockerfile.frontend, Dockerfile.notifications)
 - `wc -l internal/user/store/sqlite_test.go` (598), `internal/topic/store/{sqlite_test,sqlite_visibility_test}.go` (426+261), `internal/chat/store/sqlite_test.go` (187), `internal/comment/store/sqlite_test.go` (278), `internal/oauth/store/sqlite_migration_test.go` (327, 10 `func Test*` + 3 helpers), `db/migrations/000009_seed_data.up.sql` (142)
-- Validation note: every claim in this report re-verified by 4 independent adversarial validator passes against HEAD `8486d011` — §2 S0–S3/§3, §2 S4–S6/counts, §4/§5/§6, and exec-summary/gates (gates + frontend suite re-executed in-session on the same commit).
+- Validation note: every claim in this report re-verified by 5 independent adversarial validator passes against HEAD `8486d011` — §2 S0–S3/§3, §2 S4–S6/counts, §4/§5/§6, and exec-summary/gates (gates + frontend suite re-executed in-session on the same commit). The 5th pass re-executed `--all` (**13/14 on `make gates`; `branch` FAIL only**), re-derived the 24-commit branch failure from the exact `gate_branch.go:22` regex, and **root-caused the latent `bun run` `NODE_ENV=production` shell divergence** (React 19.2.4 prod build omits `act`; direct `bun run` 92/121 FAIL, `NODE_ENV=development` 121/121 PASS; **Go gate currently masks it at 13/14** — `NODE_ENV=production go run --gate frontend` → FAIL) — superseding earlier "version mismatch" hypotheses.
 
 ---
 
