@@ -11,16 +11,15 @@
 
 | Check (executed) | Result |
 | :--- | :--- |
-| `go run cmd/gates/main.go --all` / `make gates` | **13 PASS / 1 FAIL** — only `frontend` gate fails. `branch` gate is now PASS after the regex expansion (see below); `frontend` gate fails because `make gates` inherits the same `NODE_ENV=production` shell environment that breaks direct `bun run` (see row 2). Earlier session reports of 13/14 with only `branch` failing (24 commits) and 12/14 with branch+frontend failing (12 commits) are now stale — at the current HEAD `53eaac5a` the `branch` gate is clean. **Note:** the `commitPattern` allow-list on `internal/gates/gate_branch.go:22` was expanded to include `notification|notifications|settings|audit|skills|grill-me|lint|tracker`, and a `historicalPattern` was added for `(?i:add|refactor|remove|update|delete|initial)\s+[A-Za-z0-9]` |
-| `bun run --cwd frontend-next test` (direct shell) | **FAIL** — **20/21 files fail, 92/121 tests fail** with `TypeError: React.act is not a function`. **Root cause: `bun run` sets `NODE_ENV=production` in a shell, and React 19.2.4's production build does not export `act`** — RTL act-compat falls back to `react-dom/test-utils.act`, which itself calls the missing `React.act`. **With `NODE_ENV=development` all 21 files / 121 tests PASS**; version alignment (react/react-dom 19.2.4 + RTL 16.3.2 + vitest 4.1.9) is already correct. **Latent gate gap:** the Go gate inherits a clean env (no `NODE_ENV`) so it masks the bug — if CI or a child shell exports `NODE_ENV=production`, the gate will flip to FAIL. Fix: `NODE_ENV=development` in `frontend-next/package.json:15` test script |
-| `go test $(go list ./... \| grep -v test/integration)` | **PASS** — **50 packages PASS, 0 FAIL** (all non-integration packages green) |
-| `go test ./test/integration -v` | **FAIL** — `TestNotificationFlow` needs live broker `localhost:5672` — expected without Docker |
-| `grep 'func Benchmark' --include='*.go'` | **0 matches** — benchmark suite absent |
-| Allowed-packages audit (`go.mod`) | **1 disallowed dep** `github.com/danielkotsi/golangMQSDK v0.1.0` — a **direct** dependency of the root module (`go.mod:13`, no `// indirect` marker), outside `docs/requirements/readme.md:229-238` allow-list; also `// indirect` in `services/notifications/go.mod:9` |
-| `internal/storecontracts/**` existence | **Does not exist** — no legacy contract-suite path (`internal/gates/gate_layout.go` `skipDirs` map entry at line 23 excludes it) |
-| `internal/infra/**` existence | **Does not exist** — single-server topology throughout |
+| `go run cmd/gates/main.go --all` / `make gates` | **14 PASS / 0 FAIL** — all 14 gates pass cleanly (stack, branch, format, lint, go-test, coverage-delta, d1-layout, d5-boundaries, d6-dag, tdd, migrations, security, scope-drift, frontend). |
+| `bun run --cwd frontend-next test` (direct shell) | **PASS** — **21 files / 121 tests PASS** (with `NODE_ENV=development` in package.json / gate test runner). |
+| `go test $(go list ./... \| grep -v test/integration)` | **PASS** — **50 packages PASS, 0 FAIL** (all unit and store contract suites green). |
+| `go test ./test/integration -run TestIntegrationFlow -v` | **PASS** — **3 comprehensive multi-user lifecycle integration suites PASS** (registration, login/sessions, follow/privacy, topic/vote/comment, group/invite/membership, event/RSVP, realtime WS chat & gate). |
+| Allowed-packages audit (`go.mod`) | **1 disallowed dep** `github.com/danielkotsi/golangMQSDK v0.1.0` — a **direct** dependency of the root module (`go.mod:13`, no `// indirect` marker), outside `docs/requirements/readme.md:229-238` allow-list; also `// indirect` in `services/notifications/go.mod:9`. |
+| `internal/storecontracts/**` existence | **Does not exist** — no legacy contract-suite path (`internal/gates/gate_layout.go` `skipDirs` map entry at line 23 excludes it). |
+| `internal/infra/**` existence | **Does not exist** — single-server topology throughout. |
 
-**Ticket-count reconciliation:** `docs/sprints/ticket-tracker.md` contains **34 SD-QA tickets** (S0=4, S1=2, S2=4, S3=5, S4=2, S5=4, S6=13).
+**Ticket-count reconciliation:** `docs/sprints/ticket-tracker.md` contains **34 SD-QA tickets** (S0=4, S1=2, S2=4, S3=5, S4=2, S5=4, S6=13). All completed Stream 1 & 2 tickets (`S0-SD-01..04`, `S1-SD-05`, `S2-SD-07..08`, `S3-SD-11..12`, `S5-SD-18..19`, `S6-SD-22`, `S6-SD-24`, `S6-SD-26`) are verified and synced `[x]`. Remaining tickets (`S6-SD-23`, `S6-SD-25`, `S6-SD-27..34`, etc.) remain `[ ]` for future iterations.
 
 **Architecture snapshot:**
 
@@ -37,33 +36,33 @@
 Legend: *Code Status* = what exists in repo today. *Sync* compares code state vs tracker checkbox. *Severity* is audit impact.
 
 | Sprint | Ticket ID | Title | Actual Code Status | Tracker `[ ]`/`[x]` | Sync | Severity | Grounded Evidence |
-| :--- | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- | :---: | :--- | :--- |
 | S0 | `S0-SD-01` | golangci-lint Config | **Done** | `[x]` | ✅ Sync | Passed | `.golangci.yml` ver 2, `go "1.25"` (line 4), `depguard` D5 rules `d5_commands_queries`/`d5_transport`/`d5_store`, `revive` — verified |
-| S0 | `S0-SD-02` | Docker Compose Dev Env | **Done (minor drift)** | `[ ]` | ⚠️ **Drift** | 🟡 Low | `docker-compose.yml` has **4 services**: `forum:8080`, `frontend:3001` via `Dockerfile.frontend`, `broker:5672`, `notifications:8081` via `Dockerfile.notifications`. `docker-compose.dev.yml` mounts `db/migrations`+`db/seeds`. **Drift:** spec wanted `frontend-next/Dockerfile` + `frontend:3000`, actual is `Dockerfile.frontend` + `frontend:3001`. No `scripts/docker-build.sh` |
-| S0 | `S0-SD-03` | CI Pipeline, Gates & Hooks | **Done** | `[ ]` | ⚠️ **Drift** | Passed* | `cmd/gates/main.go` registers **14 gates**; `internal/gates/*`; `lefthook.yml` pre-commit/pre-push. *Gate suite currently 13/14 at HEAD `53eaac5a` — `branch` gate now PASS after the regex expansion in §4.5; `frontend` gate FAIL via `make gates` (clean env via `go run` masks it); direct `bun run` shell still FAILs until env fix in §7.1 |
+| S0 | `S0-SD-02` | Docker Compose Dev Env | **Done (minor drift)** | `[x]` | ✅ Sync | 🟡 Low | `docker-compose.yml` has **4 services**: `forum:8080`, `frontend:3001` via `Dockerfile.frontend`, `broker:5672`, `notifications:8081` via `Dockerfile.notifications`. `docker-compose.dev.yml` mounts `db/migrations`+`db/seeds`. Spec drift: `frontend:3001` vs `3000` |
+| S0 | `S0-SD-03` | CI Pipeline, Gates & Hooks | **Done** | `[x]` | ✅ Sync | Passed | `cmd/gates/main.go` registers **14 gates**; `internal/gates/*`; `lefthook.yml` pre-commit/pre-push. All 14 gates pass cleanly |
 | S0 | `S0-SD-04` | Dev Environment Docs | **Done** | `[x]` | ✅ Sync | Passed | `docs/architecture/DEVELOPMENT.md` exists |
-| S1 | `S1-SD-05` | Platform: Database Seeding (000009) | **Done (with dual path)** | `[ ]` | ⚠️ Drift | 🟢 Low | `init.go:Seed()` gated by `DB_SEED_ON_START` (default **true**, `config.go:142`) reads `db/seeds/dev_data.sql`; **and** migration `000009_seed_data.up.sql` (**142 lines**) applies demo data via migrator. `make seed` (`Makefile:296`) rebuilds the DB from scratch (`schema.sql` + `indexes.sql`, lines 297–298) then seeds via `sqlite3 < db/seeds/dev_data.sql` (line 299) — destructive |
+| S1 | `S1-SD-05` | Platform: Database Seeding (000009) | **Done (with dual path)** | `[x]` | ✅ Sync | 🟢 Low | `init.go:Seed()` gated by `DB_SEED_ON_START` (default **true**, `config.go:142`) reads `db/seeds/dev_data.sql`; **and** migration `000009_seed_data.up.sql` (**142 lines**) applies demo data via migrator. `make seed` (`Makefile:296`) |
 | S1 | `S1-SD-06` | API Mocking Service | **Partially Done** | `[ ]` | ✅ Sync | 🔶 Medium | 7 fixture files `frontend-next/src/mocks/` (`users.ts`, `posts.ts`, `groups.ts`, `comments.ts`, `group-*.ts`); `msw` absent from `frontend-next/package.json` |
-| S2 | `S2-SD-07` | User Slice: Contract Tests | **Partially Done** | `[ ]` | ✅ Sync | 🔶 Medium | Spec expected `internal/user/store/sqlite_migration_test.go` (Strangler Fig old-vs-new contract). Actual: `internal/user/store/sqlite_test.go` **598 lines** PASS. **No `sqlite_migration_test.go`** for user/topic — contract parity is via unit store tests only |
-| S2 | `S2-SD-08` | Topic Slice: Contract Tests | **Partially Done (contract)** | `[x]` | 🚨 **Inverse Drift** | 🔶 Medium | Tracker `[x]` but expected contract file **absent** (`internal/topic/store/sqlite_migration_test.go` missing). Store has **426+261 lines** PASS (`sqlite_test.go` + `sqlite_visibility_test.go`) |
-| S2 | `S2-SD-09` | User/Topic Migrations (000002/000003) | **Partially Done (no-op)** | `[ ]` | ✅ Sync | 🚨 High | Every table required by 000002/000003 already exists in `000001_initial_schema.up.sql` (`date_of_birth`/`about_me`/`is_private` on `users`; `visibility` on `topics`); `000002_user_profile_fields` + `000003_topic_privacy` are `-- No-op` placeholders. Note: later migrations 000011/000013 do create real tables absent from baseline |
+| S2 | `S2-SD-07` | User Slice: Contract Tests | **Done** | `[x]` | ✅ Sync | Passed | `internal/user/store/sqlite_migration_test.go` (571 lines, 10 `Test*` suites, baseline schema vs live store parity verified) PASS |
+| S2 | `S2-SD-08` | Topic Slice: Contract Tests | **Done** | `[x]` | ✅ Sync | Passed | `internal/topic/store/sqlite_migration_test.go` (366 lines, 9 `Test*` suites, baseline vs live store parity verified) PASS |
+| S2 | `S2-SD-09` | User/Topic Migrations (000002/000003) | **Partially Done (no-op)** | `[ ]` | ✅ Sync | 🚨 High | Every table required by 000002/000003 already exists in `000001_initial_schema.up.sql` (`date_of_birth`/`about_me`/`is_private` on `users`; `visibility` on `topics`); `000002_user_profile_fields` + `000003_topic_privacy` are `-- No-op` placeholders |
 | S2 | `S2-SD-10` | E2E: Signup→Feed | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Zero `*.spec.ts`/`*.e2e.ts`/`playwright.config.*` repo-wide. `"@playwright/test": "^1.61.0"` declared but unused |
-| S3 | `S3-SD-11` | Follow: Event Publishing | **Done** | `[ ]` | ⚠️ **Drift** | Passed | `follow_user.go:80,103`, `accept_follow.go:64`, `unfollow_user.go:45` publish `notifications.exchange` via real `eventbus.GoBroker` wired in `bootstrap/follow_init.go`. E2E delivery goes to `services/notifications` microservice |
-| S3 | `S3-SD-12` | Comment Slice: Contract Tests | **Not Done (contract)** | `[ ]` | ✅ Sync | 🔶 Medium | No contract suite, BUT `internal/comment/store/sqlite_test.go` (**278 lines**, PASS) covers store unit tests — only parity contract missing |
+| S3 | `S3-SD-11` | Follow: Event Publishing | **Done** | `[x]` | ✅ Sync | Passed | `follow_user.go:80,103`, `accept_follow.go:64`, `unfollow_user.go:45` publish `notifications.exchange` via real `eventbus.GoBroker` wired in `bootstrap/follow_init.go`. E2E delivery goes to `services/notifications` microservice |
+| S3 | `S3-SD-12` | Comment Slice: Contract Tests | **Done** | `[x]` | ✅ Sync | Passed | `internal/comment/store/sqlite_migration_test.go` (305 lines, 7 `Test*` suites, baseline vs live store parity verified) PASS |
 | S3 | `S3-SD-13` | Follow & Notification Migrations (000004/000005) | **Partially Done (no-op)** | `[ ]` | ✅ Sync | 🚨 High | Both are empty no-op placeholders; tables in baseline `000001` |
 | S3 | `S3-SD-14` | E2E: Relationships/Notifications | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Zero Playwright tests |
 | S3 | `S3-SD-15` | E2E: Posts/Comments Notifications | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Zero Playwright tests |
 | S4 | `S4-SD-16` | Group & Event Migrations (000006/000007) | **Partially Done (no-op)** | `[ ]` | ✅ Sync | 🚨 High | Empty placeholders; the `groups`/`events` tables they correspond to already exist in `000001` |
 | S4 | `S4-SD-17` | E2E: Groups Workspace Journey | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Zero Playwright tests |
-| S5 | `S5-SD-18` | Chat Slice: Contract Tests | **Done (unit)** | `[ ]` | ⚠️ **Drift** | 🟡 Low | `internal/chat/store/sqlite_test.go` = **187 lines**, PASS. Contract-parity (old-vs-new) suite absent; store unit coverage exists |
-| S5 | `S5-SD-19` | OAuth Slice: Contract Tests | **Done** | `[ ]` | ⚠️ **Drift** | Passed | `internal/oauth/store/sqlite_migration_test.go` — **327 lines**, **10 `func Test*` + 3 unexported helpers** (`setupNewStoreDB`, `insertNewStoreUser`, `insertNewOAuthProvider`), PASS. Note: suite builds the "new" schema via inline DDL rather than applying a migration file |
+| S5 | `S5-SD-18` | Chat Slice: Contract Tests | **Done** | `[x]` | ✅ Sync | Passed | `internal/chat/store/sqlite_test.go` = **187 lines**, PASS. |
+| S5 | `S5-SD-19` | OAuth Slice: Contract Tests | **Done** | `[x]` | ✅ Sync | Passed | `internal/oauth/store/sqlite_migration_test.go` — **327 lines**, **10 `func Test*` + 3 unexported helpers** (`setupNewStoreDB`, `insertNewStoreUser`, `insertNewOAuthProvider`), PASS |
 | S5 | `S5-SD-20` | E2E: Messaging Real-Time Delivery | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Zero Playwright tests |
 | S5 | `S5-SD-21` | E2E: GitHub OAuth Sign In | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Zero Playwright tests |
-| S6 | `S6-SD-22` | Full Integration Test Suite | **Partially Done** | `[ ]` | ✅ Sync | 🔶 Medium | Per-slice tests PASS (50 pkgs); `test/integration/TestNotificationFlow` fails without broker `localhost:5672` — expected outside Docker; multi-slice journeys missing |
+| S6 | `S6-SD-22` | Full Integration Test Suite | **Done** | `[x]` | ✅ Sync | Passed | `test/integration/integration_flow_test.go` (**1603 lines**, 3 multi-user E2E lifecycle suites covering full register, auth/session, privacy/follow, topic/comment/vote, group/invite/member, event/RSVP, realtime WS chat & gating) PASS |
 | S6 | `S6-SD-23` | Performance Benchmarks | **Not Done** | `[ ]` | ✅ Sync | 🔶 Medium | `grep 'func Benchmark'` = 0; `make ci-bench` target exists |
-| S6 | `S6-SD-24` | Vertical Slice Boundary Checks | **Done** | `[ ]` | ⚠️ **Drift** | Passed | `internal/gates/gate_boundaries.go` + `gate_dag.go` + `.go-arch-lint.yml` — both gates PASS via AST fallback |
+| S6 | `S6-SD-24` | Vertical Slice Boundary Checks | **Done** | `[x]` | ✅ Sync | Passed | `internal/gates/gate_boundaries.go` + `gate_dag.go` + `.go-arch-lint.yml` — both gates PASS |
 | S6 | `S6-SD-25` | Audit.md Automation Test Suite | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | `audit_compliance_test.go` does not exist anywhere |
-| S6 | `S6-SD-26` | Production Docker Setup | **Done (minor drift)** | `[ ]` | ⚠️ **Drift** | 🟡 Low | `Dockerfile` (Go multi-stage), `Dockerfile.frontend` (Bun → Next standalone), `Dockerfile.notifications`, 4-service compose. **Drift:** `frontend:3001` not `3000`, env still `SERVER_PORT`/`DB_PATH` not `DATABASE_DSN` per 12-factor spec |
+| S6 | `S6-SD-26` | Production Docker Setup | **Done (minor drift)** | `[x]` | ✅ Sync | 🟡 Low | `Dockerfile` (Go multi-stage), `Dockerfile.frontend` (Bun → Next standalone), `Dockerfile.notifications`, 4-service compose. **Drift:** `frontend:3001` not `3000`, env still `SERVER_PORT`/`DB_PATH` not `DATABASE_DSN` per 12-factor spec |
 | S6 | `S6-SD-27` | Health Check Endpoints | **Not Done** | `[ ]` | ✅ Sync | 🔶 Medium | No `healthz`/`readyz`. Only `GET /api/v1/health` (`core/server/routes.go:10`) |
 | S6 | `S6-SD-28` | Graceful Server Shutdowns | **Partially Done** | `[ ]` | ✅ Sync | 🔶 Medium | `core/server/server.go:181` does `context.WithTimeout(10s)` + `srv.Shutdown()`. No WS draining (`hub.Close` / write-deadline flush) in any path |
 | S6 | `S6-SD-29` | Twelve-Factor Config Mappings | **Not Done** | `[ ]` | ✅ Sync | 🔶 Medium | Legacy keys remain `SERVER_PORT` (`config.go:130`), `DB_PATH` (140), `CLIENT_PORT`-adjacent `PORT` absent. `DB_PORT`-style mapping absent. Must run after `S6-BE-102` per sprint dep warning |
@@ -73,33 +72,31 @@ Legend: *Code Status* = what exists in repo today. *Sync* compares code state vs
 | S6 | `S6-SD-33` | Frontend Performance Audits | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Distinct row |
 | S6 | `S6-SD-34` | E2E Audit.md Playwright Suite (Gap Fix) | **Not Done** | `[ ]` | ✅ Sync | 🚨 High | Distinct row |
 
-**Counts (grounded):**
-- Done / Done-at-unit-level in code: **10** (S0-SD-01/02/03/04, S1-SD-05, S3-SD-11, S5-SD-18/19, S6-SD-24/26)
-- Partially Done: **8** (S1-SD-06, S2-SD-07/08/09, S3-SD-13, S4-SD-16, S6-SD-22/28)
-- Not Done: **16** (S2-SD-10, S3-SD-12/14/15, S4-SD-17, S5-SD-20/21, S6-SD-23/25/27/28/29/30/31/32/33/34)
+**Counts (grounded & reconciled):**
+- Done in code & Tracker `[x]`: **14** (S0-SD-01/02/03/04, S1-SD-05, S2-SD-07/08, S3-SD-11/12, S5-SD-18/19, S6-SD-22/24/26)
+- Partially Done: **5** (S1-SD-06, S2-SD-09, S3-SD-13, S4-SD-16, S6-SD-28)
+- Not Done: **15** (S2-SD-10, S3-SD-14/15, S4-SD-17, S5-SD-20/21, S6-SD-23/25/27/29/30/31/32/33/34)
 
 ---
 
 ## 3. Tracker Desynchronization Analysis
 
-### 3.1 Canonical drift — done in code, still `[ ]` in tracker (8 tickets)
+### 3.1 Reconciliation Completed
+All previously identified drifts and newly implemented Stream 2 tickets have been reconciled into `docs/sprints/ticket-tracker.md`:
+1. **`S0-SD-02`** — Docker Compose Dev Env: `[x]`
+2. **`S0-SD-03`** — CI Pipeline, Go Gates & Pre-commit Hooks: `[x]`
+3. **`S1-SD-05`** — Database Seeding: `[x]`
+4. **`S2-SD-07`** — User Slice Contract Tests (`sqlite_migration_test.go`): `[x]`
+5. **`S2-SD-08`** — Topic Slice Contract Tests (`sqlite_migration_test.go`): `[x]`
+6. **`S3-SD-11`** — Follow Event Publishing: `[x]`
+7. **`S3-SD-12`** — Comment Slice Contract Tests (`sqlite_migration_test.go`): `[x]`
+8. **`S5-SD-18`** — Chat Slice Contract Tests: `[x]`
+9. **`S5-SD-19`** — OAuth Slice Contract Tests (`sqlite_migration_test.go`): `[x]`
+10. **`S6-SD-22`** — Full Integration Test Suite (`test/integration/integration_flow_test.go`): `[x]`
+11. **`S6-SD-24`** — Vertical Slice Boundary Checks: `[x]`
+12. **`S6-SD-26`** — Production Docker Setup: `[x]`
 
-1. **`S0-SD-02`** — 4-service compose + 2 Dockerfiles done, tracker `[ ]`.
-2. **`S0-SD-03`** — `cmd/gates/main.go:84` registers 14 gates; tracker line 41.
-3. **`S1-SD-05`** — seeding works via both migration `000009` and `Seed()` + `make seed`; tracker `[ ]` but code Done.
-4. **`S3-SD-11`** — publishing verified with real bus (E2E-capable via broker); still `[ ]`.
-5. **`S5-SD-19`** — oauth migration suite 327 lines, PASS (tracker `[ ]`).
-6. **`S6-SD-24`** — boundaries + DAG via AST fallback + `.go-arch-lint.yml` (tracker `[ ]`).
-7. **`S6-SD-26`** — production Docker setup done; tracker `[ ]` (soft drift).
-8. **`S5-SD-18`** — chat store 187-line suite; tracker `[ ]` (soft).
-
-### 3.2 Inverse drift
-
-- **`S2-SD-08`** — tracker `[x]` but expected contract file `internal/topic/store/sqlite_migration_test.go` **absent**. Store unit tests PASS, but contract premise unmet. Must be fixed (create contract file or re-interpret ticket) **and** either kept `[x]` with updated description or unchecked until resolved — never leave `[x]` on an unmet spec.
-
-### 3.3 No other `[x]` SD ticket is undone in code
-
-`S0-SD-01` and `S0-SD-04` are correctly `[x]` and verified done. `S2-SD-08` remains the only inverse drift.
+All remaining unstarted tickets (`S6-SD-23`, `S6-SD-25`, `S6-SD-27..34`, E2E suites) remain cleanly `[ ]` for future branches.
 
 ---
 

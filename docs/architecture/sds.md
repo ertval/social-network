@@ -798,9 +798,3 @@ A convenience script `scripts/docker-build.sh` automates image building and cont
 docker compose build --parallel
 docker compose up -d
 ```
-
-mpose up -d
-
-```
-
-```

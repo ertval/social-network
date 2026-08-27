@@ -266,4 +266,4 @@ Install: `make setup-hooks`. Bypass: `--no-verify`.
 ## 8. Requirements Verification
 
 The project's requirements checklist is maintained in [`docs/requirements/audit.md`](../requirements/audit.md). All architectural decisions and feature implementations must satisfy the conditions defined there. Sprint 6 automation tickets (S6-SD-25, S6-SD-34) implement test suites mapped directly to audit.md questions. See also the [progressive disclosure chain](../sprints/general-instructions.md#linear-progressive-disclosure-navigation-chain) (Stage 7).
-n) (Stage 7).
+

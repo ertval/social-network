@@ -36,7 +36,25 @@ type App struct {
 	Logger        logger.Logger
 }
 
-func Bootstrap(db database.DB, cfg *config.ServerConfig) *App {
+type Option func(*options)
+
+type options struct {
+	bus eventbus.EventBus
+}
+
+// WithEventBus injects a custom EventBus implementation into Bootstrap.
+func WithEventBus(bus eventbus.EventBus) Option {
+	return func(o *options) {
+		o.bus = bus
+	}
+}
+
+func Bootstrap(db database.DB, cfg *config.ServerConfig, opts ...Option) *App {
+	var opt options
+	for _, o := range opts {
+		o(&opt)
+	}
+
 	rtHub := realtime.NewHub()
 	sessionStore := coresessionstore.NewSessionStore(db, coresessionstore.WithExpiry(cfg.SessionManager.DefaultExpiry))
 	cookieManager := authcookies.NewManager(cfg.SessionManager)
@@ -49,9 +67,18 @@ func Bootstrap(db database.DB, cfg *config.ServerConfig) *App {
 		SameSite: coremiddleware.ParseSameSite(cfg.SessionManager.SameSite),
 	})
 	log := logger.New(os.Stdout, logger.LevelInfo)
-	eb, err := eventbus.NewGoBroker()
-	if err != nil {
-		log.PrintError(err, nil)
+
+	var eb eventbus.EventBus
+	if opt.bus != nil {
+		eb = opt.bus
+	} else {
+		broker, err := eventbus.NewGoBroker()
+		if err != nil {
+			log.PrintError(err, nil)
+			eb = eventbus.NewInMemoryBroker()
+		} else {
+			eb = broker
+		}
 	}
 
 	oauthHandler := initOAuth(db, sessionStore, sessionCookies, cfg.OAuth, cfg.OAuth.FrontendCallbackURL, log)

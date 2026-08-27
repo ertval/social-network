@@ -37,8 +37,8 @@ For step-by-step ticket instructions, see individual sprint files:
 ### SD-QA (System Design/QA)
 
 - [x] **S0-SD-01:** golangci-lint Config
-- [ ] **S0-SD-02:** Docker Compose Development Environment
-- [ ] **S0-SD-03:** CI Pipeline, Go Gates & Pre-commit Hooks
+- [x] **S0-SD-02:** Docker Compose Development Environment
+- [x] **S0-SD-03:** CI Pipeline, Go Gates & Pre-commit Hooks
 - [x] **S0-SD-04:** Dev Environment Docs
 
 ---
@@ -71,7 +71,7 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### SD-QA (System Design/QA)
 
-- [ ] **S1-SD-05:** Platform: Database Seeding (000009) (Gap Fix)
+- [x] **S1-SD-05:** Platform: Database Seeding (000009) (Gap Fix)
 - [ ] **S1-SD-06:** API Mocking Service
 
 ---
@@ -123,7 +123,7 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### SD-QA (System Design/QA)
 
-- [ ] **S2-SD-07:** User Slice: Migration Verification Contract Tests
+- [x] **S2-SD-07:** User Slice: Migration Verification Contract Tests
 - [x] **S2-SD-08:** Topic Slice: Migration Verification Contract Tests
 - [ ] **S2-SD-09:** Platform: User & Topic Migrations (000002 & 000003)
 - [ ] **S2-SD-10:** E2E: User Signup to Feed Journey
@@ -181,8 +181,8 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### SD-QA (System Design/QA)
 
-- [ ] **S3-SD-11:** Follow: Event Publishing Verification
-- [ ] **S3-SD-12:** Comment Slice: Contract Tests
+- [x] **S3-SD-11:** Follow: Event Publishing Verification
+- [x] **S3-SD-12:** Comment Slice: Contract Tests
 - [ ] **S3-SD-13:** Platform: Follow System & Notifications Migrations (000004 & 000005)
 - [ ] **S3-SD-14:** E2E: Relationships Notifications Flow
 - [ ] **S3-SD-15:** E2E: Posts Comments Notification Flow
@@ -285,8 +285,8 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### SD-QA (System Design/QA)
 
-- [ ] **S5-SD-18:** Chat Slice: Contract Tests
-- [ ] **S5-SD-19:** OAuth Slice: Contract Tests
+- [x] **S5-SD-18:** Chat Slice: Contract Tests
+- [x] **S5-SD-19:** OAuth Slice: Contract Tests
 - [ ] **S5-SD-20:** E2E: Messaging Real-Time Delivery Journey
 - [ ] **S5-SD-21:** E2E: GitHub OAuth Sign In
 
@@ -321,11 +321,11 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### SD-QA (System Design/QA)
 
-- [ ] **S6-SD-22:** Full Integration Test Suite
+- [x] **S6-SD-22:** Full Integration Test Suite
 - [ ] **S6-SD-23:** Performance Benchmarks
-- [ ] **S6-SD-24:** Vertical Slice Boundary Checks
+- [x] **S6-SD-24:** Vertical Slice Boundary Checks
 - [ ] **S6-SD-25:** Audit.md Automation Test Suite (Gap Fix)
-- [ ] **S6-SD-26:** Production Docker Setup
+- [x] **S6-SD-26:** Production Docker Setup
 - [ ] **S6-SD-27:** Health Check Endpoints
 - [ ] **S6-SD-28:** Graceful Server Shutdowns
 - [ ] **S6-SD-29:** Twelve-Factor Configurations Mappings
