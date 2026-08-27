@@ -497,9 +497,3 @@ Legacy layered code is migrated to vertical slices using the Strangler Fig patte
 5. Delete old code after confidence window
 
 ---
-
-## 🔗 Related
-
-- [make-your-game](https://github.com/ertval/make-your-game) — ECS game engine (Pac-Man x Bomberman)
-- [CV / Portfolio](https://ertval.com)
-  )
