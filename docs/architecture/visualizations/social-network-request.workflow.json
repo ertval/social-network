@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Create Topic — Handler Chain",
+    "quality_profile": "standard"
+  },
+  "lanes": [
+    { "id": "browser", "label": "Browser" },
+    { "id": "frontend", "label": "Next.js" },
+    { "id": "gateway", "label": "Gateway" },
+    { "id": "slice", "label": "Topic Slice" },
+    { "id": "platform", "label": "Platform" }
+  ],
+  "nodes": [
+    { "id": "user", "lane": "browser", "col": 0, "type": "external", "label": "User" },
+    { "id": "frontend", "lane": "frontend", "col": 1, "type": "frontend", "label": "Create Page" },
+    { "id": "gateway", "lane": "gateway", "col": 2, "type": "backend", "label": "Gateway" },
+    { "id": "topicH", "lane": "slice", "col": 3, "type": "backend", "label": "Topic Slice" },
+    { "id": "db", "lane": "platform", "col": 4, "type": "database", "label": "SQLite" },
+    { "id": "bus", "lane": "platform", "col": 5, "type": "messagebus", "label": "Event Bus" },
+    { "id": "done", "lane": "browser", "col": 5, "type": "external", "label": "Feed" }
+  ],
+  "edges": [
+    { "id": "e1", "from": "user", "to": "frontend" },
+    { "id": "e2", "from": "frontend", "to": "gateway", "label": "POST /topics/create" },
+    { "id": "e3", "from": "gateway", "to": "topicH", "label": "auth + validate" },
+    { "id": "e4", "from": "topicH", "to": "db", "label": "INSERT" },
+    { "id": "e5", "from": "db", "to": "bus", "label": "topic.created", "variant": "dashed", "labelAt": [563, 655] },
+    { "id": "e6", "from": "bus", "to": "done", "variant": "dashed" }
+  ],
+  "mainPath": ["user", "frontend", "gateway", "topicH", "db", "bus", "done"],
+  "cards": [
+    { "dot": "cyan", "title": "Per-request slice", "items": ["transport/http.go → commands/create_topic.go → store/sqlite.go per D1 vertical slice", "Gateway = core/server/routes.go + middleware CORS/rate/auth (requireAuth)", "Topic slice checks privacy (public/almost_private/private) + img magic-byte before INSERT"] },
+    { "dot": "emerald", "title": "Platform", "items": ["DB via platform/database.DB (SQLite WAL / PG), Bus via platform/eventbus GoBroker", "Storage via platform/storage/local, Cache via platform/cache", "Notification consumer subscribes to topic.created"] }
+  ]
+}

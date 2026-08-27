@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Social Network — API Call Chains",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "auth", "label": "Auth", "focus": ["user", "web", "api", "auth"], "note": "Register/login through JWT double-cookie and OAuth." },
+      { "id": "feed-read", "label": "Feed read", "focus": ["web", "api", "auth", "db"], "note": "Feed query with privacy scope checks against SQLite." },
+      { "id": "write-fanout", "label": "Write + fanout", "focus": ["web", "api", "db", "bus", "hub"], "note": "Create topic / follow / chat and async bus + WS push." }
+    ]
+  },
+  "participants": [
+    { "id": "user", "type": "external", "label": "User", "sublabel": "browser" },
+    { "id": "web", "type": "frontend", "label": "Next.js", "sublabel": ":3001 App Router" },
+    { "id": "api", "type": "backend", "label": "Go API", "sublabel": ":8080 /api/v1" },
+    { "id": "auth", "type": "security", "label": "Session Auth", "sublabel": "JWT + cookies" },
+    { "id": "db", "type": "database", "label": "SQLite WAL", "sublabel": "platform/database" },
+    { "id": "bus", "type": "messagebus", "label": "Event Bus", "sublabel": "broker:5672" },
+    { "id": "hub", "type": "backend", "label": "Realtime Hub", "sublabel": "WS /api/v1/ws" }
+  ],
+  "segments": [
+    { "from": 150, "to": 300, "label": "Auth" },
+    { "from": 312, "to": 468, "label": "Read" },
+    { "from": 480, "to": 660, "label": "Write + fanout" }
+  ],
+  "messages": [
+    { "id": "open-login", "from": "user", "to": "web", "y": 172, "label": "open /login", "variant": "default" },
+    { "id": "post-login", "from": "web", "to": "api", "y": 200, "label": "POST /api/v1/login/email", "variant": "emphasis" },
+    { "id": "verify-creds", "from": "api", "to": "auth", "y": 228, "label": "verify + set cookies", "variant": "security" },
+    { "id": "auth-ok", "from": "auth", "to": "api", "y": 256, "label": "claims + session", "variant": "return" },
+    { "id": "login-ok", "from": "api", "to": "web", "y": 284, "label": "200 Set-Cookie", "variant": "return" },
+    { "id": "get-feed", "from": "web", "to": "api", "y": 326, "label": "GET /api/v1/topics/feed", "variant": "emphasis" },
+    { "id": "optional-auth", "from": "api", "to": "auth", "y": 354, "label": "optionalAuth JWT", "variant": "security" },
+    { "id": "auth-return", "from": "auth", "to": "api", "y": 382, "label": "userId or anon", "variant": "return" },
+    { "id": "feed-query", "from": "api", "to": "db", "y": 410, "label": "query topics + privacy", "variant": "emphasis" },
+    { "id": "feed-rows", "from": "db", "to": "api", "y": 438, "label": "rows", "variant": "return" },
+    { "id": "feed-json", "from": "api", "to": "web", "y": 466, "label": "200 JSON feed", "variant": "return" },
+    { "id": "create-topic", "from": "web", "to": "api", "y": 500, "label": "POST /api/v1/topics/create", "variant": "emphasis" },
+    { "id": "require-auth", "from": "api", "to": "auth", "y": 528, "label": "requireAuth + rateLimit", "variant": "security" },
+    { "id": "insert-topic", "from": "api", "to": "db", "y": 556, "label": "INSERT + visibility scope", "variant": "emphasis" },
+    { "id": "insert-ok", "from": "db", "to": "api", "y": 584, "label": "id", "variant": "return" },
+    { "id": "publish-event", "from": "api", "to": "bus", "y": 612, "label": "publish topic.created", "variant": "dashed" },
+    { "id": "ws-push", "from": "api", "to": "hub", "y": 640, "label": "push feed update", "variant": "dashed" },
+    { "id": "create-ok", "from": "api", "to": "web", "y": 668, "label": "201 created", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "web", "from": 170, "to": 294, "type": "frontend" },
+    { "participant": "api", "from": 200, "to": 294, "type": "backend" },
+    { "participant": "auth", "from": 224, "to": 264, "type": "security" },
+    { "participant": "web", "from": 322, "to": 474, "type": "frontend" },
+    { "participant": "api", "from": 326, "to": 474, "type": "backend" },
+    { "participant": "auth", "from": 350, "to": 390, "type": "security" },
+    { "participant": "db", "from": 406, "to": 446, "type": "database" },
+    { "participant": "web", "from": 496, "to": 668, "type": "frontend" },
+    { "participant": "api", "from": 500, "to": 668, "type": "backend" },
+    { "participant": "auth", "from": 524, "to": 552, "type": "security" },
+    { "participant": "db", "from": 552, "to": 592, "type": "database" },
+    { "participant": "bus", "from": 608, "to": 632, "type": "messagebus" },
+    { "participant": "hub", "from": 636, "to": 660, "type": "backend" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Routes covered", "items": ["/api/v1/register, /login/email, /logout, /me → user slice", "/api/v1/topics/feed, /topics/create, /topics/group, /comments/* → topic/comment slices", "/api/v1/follow/*, /groups/*, /chat/* + WS /api/v1/ws → follow/group/chat slices"] },
+    { "dot": "rose", "title": "Auth contract", "items": ["requireAuth vs optionalAuth in internal/core/server/routes.go", "Double-cookie HttpOnly rotation via core/session + authcookies", "OAuth GitHub/Google at /api/v1/auth/oauth/* delegates to session"] },
+    { "dot": "emerald", "title": "Side effects", "items": ["platform/eventbus GoBroker persists follow.requested, topic.created, comment.created", "Realtime Hub fans presence, typing, feed updates over WebSocket", "Notifications SSE at :8081 consumes bus and serves /notifications-api/unread-count"] }
+  ]
+}

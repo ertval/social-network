@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Social Network — Front-to-Back Runtime",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "primary-path",
+        "label": "Primary request path",
+        "focus": ["browser", "frontend", "api", "db"],
+        "note": "Follow a user request from browser through Next.js and Go API to durable SQLite."
+      },
+      {
+        "id": "realtime-and-events",
+        "label": "Realtime and events",
+        "focus": ["api", "realtime", "bus", "notifs"],
+        "note": "Trace WebSocket chat and async event-bus fanout to SSE notifications."
+      },
+      {
+        "id": "security-and-data",
+        "label": "Security and data",
+        "focus": ["api", "session", "cache", "storage"],
+        "note": "Isolate session JWT, cache, and validated uploads beside the core path."
+      }
+    ]
+  },
+  "components": [
+    { "id": "browser", "type": "external", "label": "Browser", "sublabel": "Users / Mobile", "pos": [24, 286], "size": [120, 60] },
+    { "id": "frontend", "type": "frontend", "label": "Next.js Frontend", "sublabel": ":3001 App Router + shadcn/ui", "pos": [224, 286], "size": [150, 64] },
+    { "id": "api", "type": "backend", "label": "Go API Server", "sublabel": "cmd/server :8080 + slices", "pos": [454, 286], "size": [150, 64] },
+    { "id": "session", "type": "security", "label": "Session Auth", "sublabel": "JWT cookies + OAuth", "pos": [454, 124], "size": [150, 64] },
+    { "id": "realtime", "type": "backend", "label": "Realtime Hub", "sublabel": "WS /api/v1/ws", "pos": [454, 448], "size": [150, 64] },
+    { "id": "bus", "type": "messagebus", "label": "Event Bus", "sublabel": "GoBroker / broker:5672", "pos": [684, 448], "size": [150, 64] },
+    { "id": "notifs", "type": "backend", "label": "Notifications", "sublabel": "SSE :8081 + proxy", "pos": [884, 448], "size": [150, 64] },
+    { "id": "db", "type": "database", "label": "SQLite WAL", "sublabel": "db/migrations + PG iface", "pos": [684, 286], "size": [150, 64] },
+    { "id": "cache", "type": "database", "label": "Cache", "sublabel": "memory + Redis iface", "pos": [684, 124], "size": [150, 64] },
+    { "id": "storage", "type": "cloud", "label": "Upload Storage", "sublabel": "uploads / local", "pos": [884, 286], "size": [150, 64] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Docker: forum-network", "wraps": ["frontend", "api", "session", "realtime", "bus", "notifs", "db", "cache", "storage"] },
+    { "kind": "security-group", "label": "auth boundary: cookies + CORS", "wraps": ["api", "session"] }
+  ],
+  "connections": [
+    { "id": "browser-to-frontend", "from": "browser", "to": "frontend", "label": "HTTPS :3001" },
+    { "id": "frontend-to-api", "from": "frontend", "to": "api", "label": "REST /api/v1" },
+    { "id": "api-to-db", "from": "api", "to": "db", "label": "SQL", "labelAt": [585, 364] },
+    { "id": "api-to-session", "from": "api", "to": "session", "label": "JWT", "variant": "security" },
+    { "id": "api-to-cache", "from": "api", "to": "cache", "label": "cache", "labelAt": [660, 210] },
+    { "id": "api-to-realtime", "from": "api", "to": "realtime", "label": "WS", "labelAt": [480, 400] },
+    { "id": "realtime-to-browser", "from": "realtime", "to": "browser", "label": "push", "variant": "dashed" },
+    { "id": "api-to-bus", "from": "api", "to": "bus", "label": "events", "variant": "dashed", "labelAt": [600, 430] },
+    { "id": "bus-to-notifs", "from": "bus", "to": "notifs", "label": "consume", "variant": "dashed" },
+    { "id": "api-to-storage", "from": "api", "to": "storage", "label": "uploads", "variant": "dashed", "fromSide": "bottom", "toSide": "bottom", "via": [[529, 390], [959, 390]], "labelAt": [820, 410] }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Frontend", "items": ["Next.js 15 App Router on Bun, routes: /, /login, /register, /post/[id], /profile/[id], /groups, /create", "shadcn/ui + glassmorphic CSS, AuthGuard, ChatWidget, GroupChatRoom", "Proxies /api/v1 → forum:8080 and /notifications-api → notifications:8081"] },
+    { "dot": "emerald", "title": "Backend Slices", "items": ["Go 1.25 vertical slices: user, follow, topic, comment, group, event, chat, oauth, notification (subscriber-only)", "CQRS commands/queries per use-case, thin transport/http.go + store/sqlite.go, bootstrap wiring in internal/bootstrap", "Core: middleware (CORS/rate/auth), realtime Hub, session Store, platform/database/cache/eventbus interfaces"] },
+    { "dot": "rose", "title": "Platform & Security", "items": ["platform/database.DB swaps SQLite WAL ↔ PostgreSQL; platform/eventbus GoBroker ↔ RabbitMQ", "Double-cookie HttpOnly rotation + GitHub/Google OAuth via /api/v1/auth/oauth/*", "Magic-byte image validation, rate limiting, and trust boundary around api+session"] }
+  ]
+}
