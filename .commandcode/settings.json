@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(go:*)",
+      "Shell(git status --short; echo ---; grep -n \"golangMQSDK\\|golang.org/x/crypto\\|mattn\\|gorilla\\|google/uuid\" go.mod; echo ---; ls internal/infra/http/notification/streamNotification/ 2>/dev/null; echo ---; grep -rn \"notifications/stream\\|es.NewHandler\\|/ws\" internal/infra/http/server.go | head -8)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}
