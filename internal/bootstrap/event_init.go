@@ -29,7 +29,7 @@ func initEvent(db database.DB, bus eventbus.EventBus, logger logger.Logger) *eve
 		return uid, true
 	}
 	groupRole := &eventGroupRoleChecker{db: db}
-	userLookup := &eventUserLookupAdapter{repo: userstore.NewSQLiteStore(db)}
+	userLookup := &eventUserLookupAdapter{repo: users}
 
 	return eventtransport.NewHandler(
 		extractUser,

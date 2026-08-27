@@ -68,6 +68,10 @@ func mapEventType(eventType string) string {
 		return "group_invite_accepted"
 	case eventbus.EventGroupInviteDeclined:
 		return "group_invite_declined"
+	case eventbus.EventRSVPCreated:
+		return "event_rsvp"
+	case eventbus.EventEvent:
+		return "event_created"
 	default:
 		return eventType
 	}

@@ -164,7 +164,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
     - `ekaramet/S1-BE-05-db-factory`
     - `dkotsi/S3-FE-14-follow-button`
     - `smichail/42-oauth-scan-fix`
-- **Commits**: Conventional Commits. Scopes: `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `notification`, `settings`, `audit`, `skills`, `dev`, `gates`. (`vote` absorbed into `topic/` and `comment/`.)
+- **Commits**: Conventional Commits. Scopes: `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `docs`, `notification`, `notifications`, `settings`, `audit`, `skills`, `grill-me`, `lint`, `tracker`, `dev`, `gates`. (`vote` absorbed into `topic/` and `comment/`.) Historical subjects matching `^(Add|Refactor|Remove|Update|Delete|Initial)\s+` are tolerated via `historicalPattern`.
 - **PR template**: copy `.github/PULL_REQUEST_TEMPLATE.md` → `.git/PR_DESCRIPTION.md`, fill in.
 
 <!-- @section:rules-git:end -->

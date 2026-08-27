@@ -84,7 +84,7 @@ func TestUpdateProfileHandler_PersistsDOBAndGender(t *testing.T) {
 	if updated == nil {
 		t.Fatal("Update() was never called")
 	}
-	if !updated.DateOfBirth.Equal(dob) {
+	if updated != nil && !updated.DateOfBirth.Equal(dob) {
 		t.Errorf("DateOfBirth = %v, want %v", updated.DateOfBirth, dob)
 	}
 	if updated.Gender != "female" {

@@ -26,10 +26,10 @@
 
 ```
                        +-------------------+
-                       |      Browser      |
-                       |   (Next.js App)   |
-                       |    Port 3000      |
-                       +---------+---------+
+                        |      Browser      |
+                        |   (Next.js App)   |
+                        |    Port 3001      |
+                        +---------+---------+
                                  | (HTTP / WebSocket)
                                  v
                        +-------------------+
@@ -767,24 +767,34 @@ After all features migrated:
 
 ---
 
-## Phase 7: Docker Compose (2 Services)
+## Phase 7: Docker Compose (4 Services)
 
 ```yaml
 services:
-  backend:
+  forum:
     build: .
     ports: ["8080:8080"]
-    volumes: ["./data:/app/data"] # SQLite persistence
+    volumes: ["./db/data:/app/db/data"] # SQLite persistence with WAL
     environment:
       DB_DRIVER: sqlite3
-      DB_PATH: /app/data/forum.db
-      DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL"
+      DB_PATH: db/data/forum.db
+      DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"
 
   frontend:
     build: ./frontend
-    ports: ["3000:3000"]
+    ports: ["3001:3001"]
     environment:
-      NEXT_PUBLIC_API_URL: http://backend:8080
+      NEXT_PUBLIC_API_URL: http://forum:8080
+      NEXT_PUBLIC_NOTIFICATIONS_ORIGIN: http://localhost:8081
+
+  broker:
+    image: danielkotsi/golangmq:latest
+    ports: ["5672:5672"]
+
+  notifications:
+    build: .
+    dockerfile: Dockerfile.notifications
+    ports: ["8081:8081"]
 ```
 
 - Optional convenience script: `scripts/docker-build.sh` to build images and start containers

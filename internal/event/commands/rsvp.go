@@ -74,7 +74,7 @@ func (h *RSVPHandler) Execute(ctx context.Context, cmd RSVPCommand) error {
 		OptionID: cmd.OptionID,
 	}
 
-	if err := h.repo.UpsertRSVP(ctx, rsvp); err != nil {
+	if err = h.repo.UpsertRSVP(ctx, rsvp); err != nil {
 		return err
 	}
 

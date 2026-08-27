@@ -37,6 +37,7 @@ func (s *spyRSVPEventBus) Subscribe(_ context.Context, _ string) (<-chan eventbu
 
 type errUserRepo struct {
 	fakeUserRepo
+
 	err error
 }
 
@@ -44,7 +45,7 @@ func (e *errUserRepo) GetByID(_ context.Context, _ string) (*user.User, error) {
 	return nil, e.err
 }
 
-func TestRSVPHandler_ValidationAndExecution(t *testing.T) {
+func TestRSVPHandler_ValidationAndExecution(t *testing.T) { //nolint:gocognit
 	ctx := context.Background()
 	member := &fakeMemberChecker{isMember: true}
 	users := &fakeUserRepo{}
