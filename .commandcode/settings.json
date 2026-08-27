@@ -6,7 +6,8 @@
       "Shell(bun:*)",
       "Shell(sed -n '70,110p' docker-compose.yml; echo ===; ls frontend-next/Dockerfile* 2>/dev/null; ls Dockerfile.frontend 2>/dev/null; echo ===; cat internal/event/commands/rsvp.go | grep -n 'Publish\\|bus' | head)",
       "Shell(grep:*)",
-      "Shell(cp:*)"
+      "Shell(cp:*)",
+      "Shell(env | grep -E \"NODE_ENV|BUN\" 2>&1; echo \"---\"; cat .env 2>/dev/null | grep -E \"NODE_ENV|BUN\" 2>&1 | head -5)"
     ],
     "deny": [],
     "defaultMode": "default"
