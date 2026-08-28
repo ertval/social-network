@@ -131,18 +131,22 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
   grep -rn 'import' internal/*/transport/ internal/*/store/ | grep 'internal/' | grep -v 'platform/' | grep -v 'pkg/' | grep -v 'infra/'
   ```
 - **Go verification gates** (`cmd/gates/main.go`). See [README](../../internal/gates/README.md) for full catalog, file map, and architecture:
-  | Gate           | Check                                   | Tool/Fallback                |
-  | -------------- | --------------------------------------- | ---------------------------- |
-  | Stack          | Go version ≥ 1.25, module path          | go version / go.mod          |
-  | Layout         | target directory structure              | os.Stat                      |
-  | Boundaries     | D5 forbidden imports                    | golangci-lint depguard / AST |
-  | DAG            | D6 acyclic dependencies                 | go-arch-lint / DFS           |
-  | TDD            | test file presence per command/query    | os.Stat                      |
-  | Migrations     | migration naming, delimiter             | glob / grep                  |
-  | Security       | SQL concat, WS CheckOrigin, bcrypt cost | gosec / custom AST           |
-  | Branch         | branch naming convention                | regex                        |
-  | coverage-delta | test coverage >90%                      | git worktree + go test       |
-  | scope-drift    | unplanned file changes                  | git diff                     |
+  | Gate           | Check                                   | Tool/Fallback                         |
+  | -------------- | --------------------------------------- | ------------------------------------- |
+  | Stack          | Go version ≥ 1.25, module path          | go version / go.mod                   |
+  | Layout         | target directory structure              | os.Stat                               |
+  | Boundaries     | D5 forbidden imports                    | golangci-lint depguard / AST          |
+  | DAG            | D6 acyclic dependencies                 | go-arch-lint / DFS                    |
+  | TDD            | test file presence per command/query    | os.Stat                               |
+  | Migrations     | migration naming, delimiter             | glob / grep                           |
+  | Security       | SQL concat, WS CheckOrigin, bcrypt cost | gosec / custom AST                    |
+  | Branch         | branch naming convention                | regex                                 |
+  | coverage-delta | test coverage >90%                      | git worktree + go test                |
+  | scope-drift    | unplanned file changes                  | git diff                              |
+  | format         | gofumpt + goimports formatting          | gofumpt, goimports / gofmt            |
+  | lint           | code style + file line limit (500)      | golangci-lint / staticcheck + go vet  |
+  | go-test        | unit tests pass with -race              | go test -race                         |
+  | frontend       | lint, format:check, typecheck, tests    | bun run lint, format:check, tsc, test |
   - Flags: `--all`, `--gate=<name>`. JSON output.
 - **Performance gate**: `make ci-bench` each PR. Fail if regression > 10%.
 - Smoke test scenarios A1–D3: see `docs/sprints/general-instructions.md`.
