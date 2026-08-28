@@ -28,13 +28,11 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### FE-A (Frontend A)
 
-- [ ] **S0-FE-01:** Next.js Scaffold + Tooling (Frontend Setup)
 - [x] **S0-FE-01:** Next.js Scaffold + Tooling (Frontend Setup)
 
 ### FE-B (Frontend B)
 
-- [ ] **S0-FE-02:** shadcn/ui Components + Layout
-- [ ] **S0-FE-02:** shadcn/ui Components + Layout *(Note: Custom CSS design system in `src/styles/` used in place of shadcn/ui primitives)*
+- [x] **S0-FE-02:** shadcn/ui Components + Layout *(Note: Custom CSS design system in `src/styles/` used in place of shadcn/ui primitives)*
 
 ### SD-QA (System Design/QA)
 
@@ -60,25 +58,20 @@ For step-by-step ticket instructions, see individual sprint files:
 - [x] **S1-BE-10:** Platform: Event Bus
 - [x] **S1-BE-11:** Platform: Cache
 - [x] **S1-BE-12:** Core: Realtime WebSocket Hub
-- [ ] **S1-BE-13:** Core: HTTP Server Bootstrap
 - [x] **S1-BE-13:** Core: HTTP Server Bootstrap
 
 ### FE-A (Frontend A)
 
-- [ ] **S1-FE-03:** Auth Pages (Login & Registration UI)
-- [ ] **S1-FE-04:** API Client Wrapper
 - [x] **S1-FE-03:** Auth Pages (Login & Registration UI)
 - [x] **S1-FE-04:** API Client Wrapper
 
 ### FE-B (Frontend B)
 
-- [ ] **S1-FE-05:** Nav Layout Shell
 - [x] **S1-FE-05:** Nav Layout Shell
 
 ### SD-QA (System Design/QA)
 
 - [x] **S1-SD-05:** Platform: Database Seeding (000009) (Gap Fix)
-- [ ] **S1-SD-06:** API Mocking Service
 - [ ] **S1-SD-06:** API Mocking Service *(Note: Static fixtures in `src/mocks/` implemented; MSW service worker unbuilt)*
 
 ---
@@ -87,12 +80,10 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### Joint BE-A & BE-B
 
-- [ ] **S2-BE-14:** Wire User & Topic bootstrap routes
 - [x] **S2-BE-14:** Wire User & Topic bootstrap routes
 
 ### BE-A (Backend A)
 
-- [ ] **S2-BE-15:** User: Entity & Repository Interface
 - [x] **S2-BE-15:** User: Entity & Repository Interface
 - [x] **S2-BE-16:** User: SQLite Store
 - [x] **S2-BE-17:** User: Register Command
@@ -103,7 +94,6 @@ For step-by-step ticket instructions, see individual sprint files:
 - [x] **S2-BE-22:** User: Get Profile Query
 - [x] **S2-BE-23:** User: Get Activity Query
 - [x] **S2-BE-24:** User: List Users Query
-- [ ] **S2-BE-25:** User: HTTP Transport Routing
 - [x] **S2-BE-25:** User: HTTP Transport Routing
 
 ### BE-B (Backend B)
@@ -120,10 +110,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### FE-A (Frontend A)
 
-- [ ] **S2-FE-06:** Registration Form
-- [ ] **S2-FE-07:** Login Page
-- [ ] **S2-FE-08:** Profile Page
-- [ ] **S2-FE-09:** Privacy Toggle with Confirmation Popup (Bonus)
 - [x] **S2-FE-06:** Registration Form
 - [x] **S2-FE-07:** Login Page
 - [x] **S2-FE-08:** Profile Page
@@ -131,9 +117,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### FE-B (Frontend B)
 
-- [ ] **S2-FE-10:** Home Feed Page
-- [ ] **S2-FE-11:** Post Creation Form
-- [ ] **S2-FE-12:** Post Card Component
 - [x] **S2-FE-10:** Home Feed Page
 - [x] **S2-FE-11:** Post Creation Form
 - [x] **S2-FE-12:** Post Card Component
@@ -142,8 +125,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 - [x] **S2-SD-07:** User Slice: Migration Verification Contract Tests
 - [x] **S2-SD-08:** Topic Slice: Migration Verification Contract Tests
-- [ ] **S2-SD-09:** Platform: User & Topic Migrations (000002 & 000003)
-- [ ] **S2-SD-10:** E2E: User Signup to Feed Journey
 - [x] **S2-SD-09:** Platform: User & Topic Migrations (000002 & 000003)
 - [ ] **S2-SD-10:** E2E: User Signup to Feed Journey *(Note: Go integration test covered; browser Playwright suite planned)*
 
@@ -153,11 +134,9 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### BE-A (Backend A)
 
-- [ ] **S3-BE-35:** Follow: Entities & Repository Interface
 - [x] **S3-BE-35:** Follow: Entities & Repository Interface
 - [x] **S3-BE-36:** Follow: SQLite Store
 - [x] **S3-BE-37:** Follow: Follow User Command
-- [ ] **S3-BE-38:** Follow: Unfollow User Command
 - [x] **S3-BE-38:** Follow: Unfollow User Command
 - [x] **S3-BE-39:** Follow: Accept Request Command
 - [x] **S3-BE-40:** Follow: Decline Request Command
@@ -175,13 +154,6 @@ For step-by-step ticket instructions, see individual sprint files:
 - [x] **S3-BE-49:** Comment: Get Comments Query
 - [x] **S3-BE-50:** Comment: HTTP Transport Routing
 - [x] **S3-BE-51:** Comment: Cast Vote Command & Queries (Gap Fix) **P1**
-- [ ] **S3-BE-52:** Notification: Entity & Repository Interface
-- [ ] **S3-BE-53:** Notification: SQLite Store
-- [ ] **S3-BE-54:** Notification: Event Bus Consumer
-- [ ] **S3-BE-55:** Notification: Mark Read Command
-- [ ] **S3-BE-56:** Notification: List Notifications Query
-- [ ] **S3-BE-57:** Notification: HTTP Transport Routing
-- [ ] **S3-BE-58:** Notification: Old Schema→New Schema Migration
 - [x] **S3-BE-52:** Notification: Entity & Repository Interface *(Implemented in `services/notifications`)*
 - [x] **S3-BE-53:** Notification: SQLite Store *(Implemented in `services/notifications`)*
 - [x] **S3-BE-54:** Notification: Event Bus Consumer *(Implemented in `services/notifications`)*
@@ -192,24 +164,16 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### Joint BE-A & BE-B
 
-- [ ] **S3-BE-59:** Wire Follow, Comment & Notification bootstrap routes
 - [x] **S3-BE-59:** Wire Follow, Comment & Notification bootstrap routes
 
 ### FE-A (Frontend A)
 
-- [ ] **S3-FE-13:** Follow Button with Popup
-- [ ] **S3-FE-14:** Followers List Pages
-- [ ] **S3-FE-15:** Follow Request Notifications
 - [x] **S3-FE-13:** Follow Button with Popup
 - [x] **S3-FE-14:** Followers List Pages
 - [x] **S3-FE-15:** Follow Request Notifications
 
 ### FE-B (Frontend B)
 
-- [ ] **S3-FE-16:** Comment Section Components
-- [ ] **S3-FE-17:** Notifications Panel
-- [ ] **S3-FE-18:** Notifications Live Stream
-- [ ] **S3-FE-19:** Comment Card Vote Buttons (Gap Fix) **P1**
 - [x] **S3-FE-16:** Comment Section Components
 - [x] **S3-FE-17:** Notifications Panel
 - [x] **S3-FE-18:** Notifications Live Stream
@@ -219,9 +183,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 - [x] **S3-SD-11:** Follow: Event Publishing Verification
 - [x] **S3-SD-12:** Comment Slice: Contract Tests
-- [ ] **S3-SD-13:** Platform: Follow System & Notifications Migrations (000004 & 000005)
-- [ ] **S3-SD-14:** E2E: Relationships Notifications Flow
-- [ ] **S3-SD-15:** E2E: Posts Comments Notification Flow
 - [x] **S3-SD-13:** Platform: Follow System & Notifications Migrations (000004 & 000005)
 - [ ] **S3-SD-14:** E2E: Relationships Notifications Flow *(Note: Go integration test covered; browser Playwright suite planned)*
 - [ ] **S3-SD-15:** E2E: Posts Comments Notification Flow *(Note: Go integration test covered; browser Playwright suite planned)*
@@ -232,7 +193,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### Joint BE-A & BE-B
 
-- [ ] **S4-BE-60:** Wire Group & Event bootstrap routes
 - [x] **S4-BE-60:** Wire Group & Event bootstrap routes
 
 ### BE-A (Backend A)
@@ -265,10 +225,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### FE-A (Frontend A)
 
-- [ ] **S4-FE-20:** Groups Directory Page
-- [ ] **S4-FE-21:** Group Profile Page
-- [ ] **S4-FE-22:** Group Posts Feed
-- [ ] **S4-FE-23:** Group Chat Workspace
 - [x] **S4-FE-20:** Groups Directory Page
 - [x] **S4-FE-21:** Group Profile Page
 - [x] **S4-FE-22:** Group Posts Feed
@@ -276,10 +232,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### FE-B (Frontend B)
 
-- [ ] **S4-FE-24:** Event Creation Dialog
-- [ ] **S4-FE-25:** Events List Component
-- [ ] **S4-FE-26:** RSVP Switch Actions
-- [ ] **S4-FE-27:** Group: Comment Components (Gap Fix) **P1**
 - [x] **S4-FE-24:** Event Creation Dialog
 - [x] **S4-FE-25:** Events List Component
 - [x] **S4-FE-26:** RSVP Switch Actions
@@ -287,8 +239,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### SD-QA (System Design/QA)
 
-- [ ] **S4-SD-16:** Platform: Group & Event Migrations (000006 & 000007)
-- [ ] **S4-SD-17:** E2E: Complete Groups Workspace Journey
 - [x] **S4-SD-16:** Platform: Group & Event Migrations (000006 & 000007)
 - [ ] **S4-SD-17:** E2E: Complete Groups Workspace Journey *(Note: Go integration test covered; browser Playwright suite planned)*
 
@@ -298,19 +248,10 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### Joint BE-A & BE-B
 
-- [ ] **S5-BE-83:** Wire Chat & OAuth bootstrap routes
 - [x] **S5-BE-83:** Wire Chat & OAuth bootstrap routes
 
 ### BE-A (Backend A)
 
-- [ ] **S5-BE-84:** Chat: Entity & Repository Interface
-- [ ] **S5-BE-85:** Chat: SQLite Store
-- [ ] **S5-BE-86:** Chat: Send Private Message Command
-- [ ] **S5-BE-87:** Chat: Get Chat History Query
-- [ ] **S5-BE-88:** Chat: List Conversations Query
-- [ ] **S5-BE-89:** Chat: HTTP Transport Routing
-- [ ] **S5-BE-90:** Chat: WS Transport Routing
-- [ ] **S5-BE-91:** Platform: Chat Migrations (000008) (Gap Fix) **P0**
 - [x] **S5-BE-84:** Chat: Entity & Repository Interface
 - [x] **S5-BE-85:** Chat: SQLite Store
 - [x] **S5-BE-86:** Chat: Send Private Message Command
@@ -333,17 +274,12 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### FE-A (Frontend A)
 
-- [ ] **S5-FE-28:** Chat Feed View
-- [ ] **S5-FE-29:** Realtime Live Sockets Hook
-- [ ] **S5-FE-30:** Chat Message Bubble Component
 - [x] **S5-FE-28:** Chat Feed View
 - [x] **S5-FE-29:** Realtime Live Sockets Hook
 - [x] **S5-FE-30:** Chat Message Bubble Component
 
 ### FE-B (Frontend B)
 
-- [ ] **S5-FE-31:** GitHub OAuth Button Integration
-- [ ] **S5-FE-32:** Google OAuth Button Integration
 - [x] **S5-FE-31:** GitHub OAuth Button Integration
 - [x] **S5-FE-32:** Google OAuth Button Integration
 
@@ -351,8 +287,6 @@ For step-by-step ticket instructions, see individual sprint files:
 
 - [x] **S5-SD-18:** Chat Slice: Contract Tests
 - [x] **S5-SD-19:** OAuth Slice: Contract Tests
-- [ ] **S5-SD-20:** E2E: Messaging Real-Time Delivery Journey
-- [ ] **S5-SD-21:** E2E: GitHub OAuth Sign In
 - [ ] **S5-SD-20:** E2E: Messaging Real-Time Delivery Journey *(Note: Go integration test covered; browser Playwright suite planned)*
 - [ ] **S5-SD-21:** E2E: GitHub OAuth Sign In *(Note: Mock integration tested; browser Playwright suite planned)*
 
@@ -362,32 +296,28 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### BE-A (Backend A)
 
-- [ ] **S6-BE-100:** Clean Legacy Slices: Domain
-- [ ] **S6-BE-101:** Clean Legacy Slices: App
 - [x] **S6-BE-100:** Clean Legacy Slices: Domain
 - [x] **S6-BE-101:** Clean Legacy Slices: App
 
 ### BE-B (Backend B)
 
-- [ ] **S6-BE-102:** Clean Legacy Slices: Infra
 - [x] **S6-BE-102:** Clean Legacy Slices: Infra
 
 ### Joint BE-A & BE-B
 
-- [ ] **S6-BE-103:** Bootstrap Wiring
 - [x] **S6-BE-103:** Bootstrap Wiring
 
 ### FE-A (Frontend A)
 
-- [ ] **S6-FE-33:** Responsive Design Check
+- [x] **S6-FE-33:** Responsive Design Check
 
 ### FE-B (Frontend B)
 
-- [ ] **S6-FE-34:** Components Error Boundaries & Loading States
+- [x] **S6-FE-34:** Components Error Boundaries & Loading States
 
 ### Joint FE-A & FE-B
 
-- [ ] **S6-FE-35:** Production Build Validation
+- [x] **S6-FE-35:** Production Build Validation
 
 ### SD-QA (System Design/QA)
 
@@ -396,14 +326,14 @@ For step-by-step ticket instructions, see individual sprint files:
 - [x] **S6-SD-24:** Vertical Slice Boundary Checks
 - [ ] **S6-SD-25:** Audit.md Automation Test Suite (Gap Fix)
 - [x] **S6-SD-26:** Production Docker Setup
-- [ ] **S6-SD-27:** Health Check Endpoints
-- [ ] **S6-SD-28:** Graceful Server Shutdowns
+- [x] **S6-SD-27:** Health Check Endpoints
+- [x] **S6-SD-28:** Graceful Server Shutdowns
 - [ ] **S6-SD-29:** Twelve-Factor Configurations Mappings
 - [ ] **S6-SD-30:** Docker Smoke Verification Script
-- [ ] **S6-SD-31:** Full E2E Test Suite
+- [ ] **S6-SD-31:** Full E2E Test Suite *(Note: Go integration test covered; browser Playwright suite planned)*
 - [ ] **S6-SD-32:** Accessibility (a11y) Audit
 - [ ] **S6-SD-33:** Frontend Performance Audits
-- [ ] **S6-SD-34:** E2E Audit.md Playwright Suite (Gap Fix)
-- [ ] **S6-SD-35:** Review Gates Strict Audit Remediation
+- [ ] **S6-SD-34:** E2E Audit.md Playwright Suite (Gap Fix) *(Note: Browser Playwright suite planned)*
+- [x] **S6-SD-35:** Review Gates Strict Audit Remediation
 
 ---
