@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Rubik, Poppins } from 'next/font/google';
 import { AuthProvider } from '@/context/AuthContext';
+import { MSWProvider } from '@/mocks/MSWProvider';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ChatWidget from '@/components/features/chat/ChatWidget';
@@ -53,12 +54,13 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
     >
       <body>
-        {/*
-         * AuthProvider wraps everything so Navbar, Footer, and every page
-         * can read auth state via useAuth() — mirrors the module-level
-         * _currentUser pattern from auth.js.
-         */}
-        <AuthProvider>
+        <MSWProvider>
+          {/*
+           * AuthProvider wraps everything so Navbar, Footer, and every page
+           * can read auth state via useAuth() — mirrors the module-level
+           * _currentUser pattern from auth.js.
+           */}
+          <AuthProvider>
           {/* Sticky navbar — always rendered, content switches on auth state */}
           <div id="navbar-root">
             <Navbar />
@@ -75,6 +77,7 @@ export default function RootLayout({
           {/* Floating chat popup (only shows for authenticated users) */}
           <ChatWidget />
         </AuthProvider>
+        </MSWProvider>
       </body>
     </html>
   );
