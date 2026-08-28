@@ -72,7 +72,7 @@ For step-by-step ticket instructions, see individual sprint files:
 ### SD-QA (System Design/QA)
 
 - [x] **S1-SD-05:** Platform: Database Seeding (000009) (Gap Fix)
-- [ ] **S1-SD-06:** API Mocking Service *(Note: Static fixtures in `src/mocks/` implemented; MSW service worker unbuilt)*
+- [x] **S1-SD-06:** API Mocking Service
 
 ---
 
