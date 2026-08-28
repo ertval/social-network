@@ -313,7 +313,7 @@ For step-by-step ticket instructions, see individual sprint files:
 
 ### FE-B (Frontend B)
 
-- [x] **S6-FE-34:** Components Error Boundaries & Loading States
+- [ ] **S6-FE-34:** Components Error Boundaries & Loading States
 
 ### Joint FE-A & FE-B
 
