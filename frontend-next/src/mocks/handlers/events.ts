@@ -1,9 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import type {
-  Event,
-  GroupEventsResponse,
-  EventRSVPsResponse,
-} from '@/lib/types';
+import type { Event, GroupEventsResponse, EventRSVPsResponse } from '@/lib/types';
 import { mockGroupEvents, defaultGroupEvents } from '../group-events';
 import { mockCurrentUser, allMockUsers } from '../users';
 import { getMockUser } from './auth';

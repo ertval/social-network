@@ -61,22 +61,22 @@ export default function RootLayout({
            * _currentUser pattern from auth.js.
            */}
           <AuthProvider>
-          {/* Sticky navbar — always rendered, content switches on auth state */}
-          <div id="navbar-root">
-            <Navbar />
-          </div>
+            {/* Sticky navbar — always rendered, content switches on auth state */}
+            <div id="navbar-root">
+              <Navbar />
+            </div>
 
-          {/* Page content injected by the router */}
-          <main id="app-root">{children}</main>
+            {/* Page content injected by the router */}
+            <main id="app-root">{children}</main>
 
-          {/* Footer — always rendered */}
-          <div id="footer-root">
-            <Footer />
-          </div>
+            {/* Footer — always rendered */}
+            <div id="footer-root">
+              <Footer />
+            </div>
 
-          {/* Floating chat popup (only shows for authenticated users) */}
-          <ChatWidget />
-        </AuthProvider>
+            {/* Floating chat popup (only shows for authenticated users) */}
+            <ChatWidget />
+          </AuthProvider>
         </MSWProvider>
       </body>
     </html>

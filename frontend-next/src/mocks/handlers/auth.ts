@@ -76,9 +76,7 @@ export const authHandlers = [
       const formData = await request.formData();
       email = (formData.get('email') as string) || email;
       username =
-        (formData.get('nickname') as string) ||
-        (formData.get('username') as string) ||
-        username;
+        (formData.get('nickname') as string) || (formData.get('username') as string) || username;
       firstName = (formData.get('firstName') as string) || firstName;
       lastName = (formData.get('lastName') as string) || lastName;
       dateOfBirth = (formData.get('dateOfBirth') as string) || dateOfBirth;
@@ -86,10 +84,7 @@ export const authHandlers = [
       aboutMe = (formData.get('aboutMe') as string) || undefined;
       gender = (formData.get('gender') as string) || undefined;
     } else {
-      const body = (await request.json().catch(() => ({}))) as Record<
-        string,
-        string | undefined
-      >;
+      const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
       email = body.email || email;
       username = body.nickname || body.username || username;
       firstName = body.firstName || firstName;

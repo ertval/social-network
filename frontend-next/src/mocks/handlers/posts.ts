@@ -42,9 +42,7 @@ export const postHandlers = [
       10
     );
 
-    const filtered = userId
-      ? mockPostsState.filter((p) => p.userId === userId)
-      : mockPostsState;
+    const filtered = userId ? mockPostsState.filter((p) => p.userId === userId) : mockPostsState;
 
     const start = (page - 1) * limit;
     const paginated = filtered.slice(start, start + limit);
@@ -75,13 +73,9 @@ export const postHandlers = [
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
       content = (formData.get('content') as string) || content;
-      privacy = ((formData.get('privacy') as string) ||
-        privacy) as typeof privacy;
+      privacy = ((formData.get('privacy') as string) || privacy) as typeof privacy;
     } else {
-      const body = (await request.json().catch(() => ({}))) as Record<
-        string,
-        string | undefined
-      >;
+      const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
       content = body.content || content;
       privacy = (body.privacy as typeof privacy) || privacy;
     }

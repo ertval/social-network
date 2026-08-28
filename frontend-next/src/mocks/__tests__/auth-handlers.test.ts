@@ -1,12 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { server } from '../server';
-import {
-  getCurrentUser,
-  loginEmail,
-  loginUsername,
-  logout,
-  register,
-} from '@/lib/api';
+import { getCurrentUser, loginEmail, loginUsername, logout, register } from '@/lib/api';
 import { mockCurrentUser } from '../users';
 import { resetMockAuth, setMockUser } from '../handlers/auth';
 

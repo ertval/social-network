@@ -57,9 +57,7 @@ export const groupHandlers = [
     let filtered = [...groupsState];
     if (query) {
       filtered = filtered.filter(
-        (g) =>
-          g.title.toLowerCase().includes(query) ||
-          g.description.toLowerCase().includes(query)
+        (g) => g.title.toLowerCase().includes(query) || g.description.toLowerCase().includes(query)
       );
     }
 
@@ -129,10 +127,7 @@ export const groupHandlers = [
       const formData = await request.formData();
       content = (formData.get('content') as string) || content;
     } else {
-      const body = (await request.json().catch(() => ({}))) as Record<
-        string,
-        string | undefined
-      >;
+      const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
       content = body.content || content;
     }
 

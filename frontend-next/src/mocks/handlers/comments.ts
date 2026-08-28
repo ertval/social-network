@@ -42,10 +42,7 @@ export const commentHandlers = [
       topicId = (formData.get('topicId') as string) || topicId;
       content = (formData.get('content') as string) || content;
     } else {
-      const body = (await request.json().catch(() => ({}))) as Record<
-        string,
-        string | undefined
-      >;
+      const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
       topicId = body.topicId || topicId;
       content = body.content || content;
     }
@@ -99,10 +96,7 @@ export const commentHandlers = [
       const formData = await request.formData();
       content = (formData.get('content') as string) || content;
     } else {
-      const body = (await request.json().catch(() => ({}))) as Record<
-        string,
-        string | undefined
-      >;
+      const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
       content = body.content || content;
     }
 

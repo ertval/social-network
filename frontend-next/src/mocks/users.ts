@@ -95,8 +95,4 @@ export const searchResults: User[] = [
   },
 ];
 
-export const allMockUsers: User[] = [
-  mockCurrentUser,
-  ...suggestedUsers,
-  ...searchResults,
-];
+export const allMockUsers: User[] = [mockCurrentUser, ...suggestedUsers, ...searchResults];
