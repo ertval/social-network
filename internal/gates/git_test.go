@@ -14,7 +14,7 @@ import (
 // merge-base and log output independently via environment variables without
 // touching the fixtures of other gates.
 //
-//nolint:gocognit,gosec
+//nolint:gosec
 func mockGitExec(command string, args ...string) *exec.Cmd {
 	script := "exit 0"
 

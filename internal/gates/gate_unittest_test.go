@@ -70,7 +70,7 @@ func TestTailSnippet(t *testing.T) {
 	}
 
 	long := make([]byte, 0, maxUnitTestSnippet+10)
-	for i := 0; i < maxUnitTestSnippet+10; i++ {
+	for range maxUnitTestSnippet + 10 {
 		long = append(long, 'a')
 	}
 	got := tailSnippet(long)

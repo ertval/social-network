@@ -60,33 +60,7 @@ func (g *MigrationsGate) Run() Result {
 	downBases := make(map[string]bool) // base names (without .down.sql) of every down script
 	var upNums []int
 
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() {
-			continue
-		}
-		switch {
-		case strings.HasSuffix(name, ".up.sql"):
-			upBases[strings.TrimSuffix(name, ".up.sql")] = true
-			if !migrationUpRe.MatchString(name) {
-				errors = append(errors, fmt.Sprintf("invalid up migration filename %q (want NNNNNN_name.up.sql with a 6-digit number)", name))
-				continue
-			}
-			n, convErr := strconv.Atoi(strings.TrimSuffix(name, ".up.sql")[:6])
-			if convErr != nil {
-				errors = append(errors, fmt.Sprintf("invalid migration number in %q: %v", name, convErr))
-				continue
-			}
-			upNums = append(upNums, n)
-		case strings.HasSuffix(name, ".down.sql"):
-			downBases[strings.TrimSuffix(name, ".down.sql")] = true
-			if !migrationDownRe.MatchString(name) {
-				errors = append(errors, fmt.Sprintf("invalid down migration filename %q (want NNNNNN_name.down.sql with a 6-digit number)", name))
-			}
-		default:
-			continue // non-migration files (README, helpers, .gitkeep) are not gated here
-		}
-	}
+	scanMigrationNames(entries, upBases, downBases, &upNums, &errors)
 
 	// A directory with no migration files at all is not a failure (pre-migration project).
 	if len(upBases) == 0 && len(downBases) == 0 {
@@ -97,46 +71,8 @@ func (g *MigrationsGate) Run() Result {
 		}
 	}
 
-	// Pairing: every valid up script needs a matching down script.
-	for _, e := range entries {
-		name := e.Name()
-		if !strings.HasSuffix(name, ".up.sql") || !migrationUpRe.MatchString(name) {
-			continue
-		}
-		base := strings.TrimSuffix(name, ".up.sql")
-		if !downBases[base] {
-			errors = append(errors, "missing down migration for "+name)
-		}
-	}
-
-	// Orphans: every down script needs a matching up script (in either direction of pairing).
-	for _, e := range entries {
-		name := e.Name()
-		if !strings.HasSuffix(name, ".down.sql") {
-			continue
-		}
-		base := strings.TrimSuffix(name, ".down.sql")
-		if !upBases[base] {
-			errors = append(errors, "orphan down migration without matching up script: "+name)
-		}
-	}
-
-	// Sequencing: up numbers must form a contiguous 000001..N run with no duplicates or gaps.
-	sort.Ints(upNums)
-	if len(upNums) > 0 {
-		if upNums[0] != 1 {
-			errors = append(errors, fmt.Sprintf("up sequence must start at 000001, found %06d", upNums[0]))
-		}
-		for i := 1; i < len(upNums); i++ {
-			prev, cur := upNums[i-1], upNums[i]
-			switch {
-			case cur == prev:
-				errors = append(errors, fmt.Sprintf("duplicate migration number %06d", cur))
-			case cur > prev+1:
-				errors = append(errors, fmt.Sprintf("gap in up migration sequence between %06d and %06d", prev, cur))
-			}
-		}
-	}
+	errors = append(errors, checkMigrationPairing(entries, upBases, downBases)...)
+	errors = append(errors, checkMigrationSequence(upNums)...)
 
 	// Statement delimiters are intentionally not validated here: the previous label-line regex
 	// matched nothing in the tree, and a strict ';' rule would fail the comment-only no-op
@@ -155,4 +91,75 @@ func (g *MigrationsGate) Run() Result {
 		Status:  "PASS",
 		Message: fmt.Sprintf("checked: %s | why: %s | status: OK - all migrations follow NNNNNN_name.up/down.sql, form a contiguous 000001..N sequence and are fully paired", what, why),
 	}
+}
+
+// scanMigrationNames classifies directory entries, records up/down base names,
+// collects up migration ordinals and appends naming errors.
+func scanMigrationNames(entries []os.DirEntry, upBases, downBases map[string]bool, upNums *[]int, errors *[]string) {
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() {
+			continue
+		}
+		switch {
+		case strings.HasSuffix(name, ".up.sql"):
+			upBases[strings.TrimSuffix(name, ".up.sql")] = true
+			if !migrationUpRe.MatchString(name) {
+				*errors = append(*errors, fmt.Sprintf("invalid up migration filename %q (want NNNNNN_name.up.sql with a 6-digit number)", name))
+				continue
+			}
+			n, convErr := strconv.Atoi(strings.TrimSuffix(name, ".up.sql")[:6])
+			if convErr != nil {
+				*errors = append(*errors, fmt.Sprintf("invalid migration number in %q: %v", name, convErr))
+				continue
+			}
+			*upNums = append(*upNums, n)
+		case strings.HasSuffix(name, ".down.sql"):
+			downBases[strings.TrimSuffix(name, ".down.sql")] = true
+			if !migrationDownRe.MatchString(name) {
+				*errors = append(*errors, fmt.Sprintf("invalid down migration filename %q (want NNNNNN_name.down.sql with a 6-digit number)", name))
+			}
+		default:
+			continue // non-migration files (README, helpers, .gitkeep) are not gated here
+		}
+	}
+}
+
+// checkMigrationPairing verifies every up script has a down script and no
+// orphan down scripts remain.
+func checkMigrationPairing(entries []os.DirEntry, upBases, downBases map[string]bool) []string {
+	var errs []string
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasSuffix(name, ".up.sql") && migrationUpRe.MatchString(name) && !downBases[strings.TrimSuffix(name, ".up.sql")] {
+			errs = append(errs, "missing down migration for "+name)
+		}
+		if strings.HasSuffix(name, ".down.sql") && !upBases[strings.TrimSuffix(name, ".down.sql")] {
+			errs = append(errs, "orphan down migration without matching up script: "+name)
+		}
+	}
+	return errs
+}
+
+// checkMigrationSequence verifies up numbers form a contiguous 000001..N run
+// with no duplicates or gaps.
+func checkMigrationSequence(upNums []int) []string {
+	var errs []string
+	sort.Ints(upNums)
+	if len(upNums) == 0 {
+		return errs
+	}
+	if upNums[0] != 1 {
+		errs = append(errs, fmt.Sprintf("up sequence must start at 000001, found %06d", upNums[0]))
+	}
+	for i := 1; i < len(upNums); i++ {
+		prev, cur := upNums[i-1], upNums[i]
+		switch {
+		case cur == prev:
+			errs = append(errs, fmt.Sprintf("duplicate migration number %06d", cur))
+		case cur > prev+1:
+			errs = append(errs, fmt.Sprintf("gap in up migration sequence between %06d and %06d", prev, cur))
+		}
+	}
+	return errs
 }

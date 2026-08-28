@@ -133,7 +133,7 @@ func (g *StackGate) Run() Result {
 	if len(errors) > 0 {
 		message := fmt.Sprintf("checked: %s | why: %s | status: FAIL - %s", what, why, strings.Join(errors, "; "))
 		if len(skips) > 0 {
-			message += fmt.Sprintf(" | skipped: %s", strings.Join(skips, "; "))
+			message += " | skipped: " + strings.Join(skips, "; ")
 		}
 		message += fmt.Sprintf(" | debug: run 'cat %s' or check '%s' settings", goModPath, envPath)
 		return Result{
@@ -240,7 +240,7 @@ func (g *StackGate) checkDatabase(envPath string) (string, bool, error) {
 		pragmaSources := envVars["DB_PRAGMA"]
 		for _, key := range []string{"DB_DSN", "DATABASE_DSN"} {
 			if val := envVars[key]; val != "" {
-				pragmaSources += " " + val
+				pragmaSources = strings.Join([]string{pragmaSources, val}, " ")
 			}
 		}
 		normalized := strings.ToUpper(pragmaSources)
@@ -281,7 +281,7 @@ func (g *StackGate) checkSqliteRuntime(sqlitePath string) (string, error) {
 	// #nosec G304
 	file, parseErr := parser.ParseFile(fset, sqlitePath, nil, parser.AllErrors)
 	if parseErr != nil || file == nil {
-		return "", fmt.Errorf("cannot parse %s: %v", sqlitePath, parseErr)
+		return "", fmt.Errorf("cannot parse %s: %w", sqlitePath, parseErr)
 	}
 
 	var hasMaxOpenConns1, hasWAL, hasBusyTimeout bool
@@ -353,11 +353,11 @@ func notePragmaArg(expr ast.Expr, hasWAL, hasBusyTimeout *bool) {
 // pragmaHasPositiveValue reports whether a PRAGMA assignment (e.g.
 // "busy_timeout=5000") carries a positive numeric value.
 func pragmaHasPositiveValue(pragmaSQL, key string) bool {
-	idx := strings.Index(pragmaSQL, key)
-	if idx < 0 {
+	_, after, found := strings.Cut(pragmaSQL, key)
+	if !found {
 		return false
 	}
-	digits := leadingDigits(pragmaSQL[idx+len(key):])
+	digits := leadingDigits(after)
 	if digits == "" {
 		return false
 	}

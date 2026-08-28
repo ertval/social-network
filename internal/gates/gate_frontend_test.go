@@ -33,7 +33,7 @@ const frontendPkgJSONNoTypeCheck = `{
 }`
 
 // writeFrontendFixture scaffolds <root>/frontend-next with the given package.json.
-func writeFrontendFixture(t *testing.T, root, pkgJSON string) string {
+func writeFrontendFixture(t *testing.T, root, pkgJSON string) {
 	t.Helper()
 	dir := filepath.Join(root, "frontend-next")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -42,7 +42,6 @@ func writeFrontendFixture(t *testing.T, root, pkgJSON string) string {
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkgJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return dir
 }
 
 // mockAllToolsAvailable makes every toolAvailable() check succeed, so tests are
@@ -178,6 +177,7 @@ func TestFrontendGate_AggregatesMultipleFailures(t *testing.T) {
 	failScripts := map[string]bool{"lint": true, "test": true}
 	ExecCommand = func(command string, args ...string) *exec.Cmd {
 		if command == "bun" && len(args) == 2 && args[0] == "run" && failScripts[args[1]] {
+			// #nosec G204 - test-only mock, args are the fixed step names above
 			return exec.CommandContext(context.Background(), "sh", "-c", "echo 'simulated failure of "+args[1]+"'; exit 1")
 		}
 		return mockExecCommand(command, args...)
@@ -229,6 +229,7 @@ func TestFrontendGate_UsesGitRepoRoot(t *testing.T) {
 
 	ExecCommand = func(command string, args ...string) *exec.Cmd {
 		if command == "git" && len(args) == 2 && args[0] == "rev-parse" && args[1] == "--show-toplevel" {
+			// #nosec G204 - test-only mock, gitRoot is a t.TempDir() fixture
 			return exec.CommandContext(context.Background(), "sh", "-c", fmt.Sprintf("echo %q", gitRoot))
 		}
 		return mockExecCommand(command, args...)
