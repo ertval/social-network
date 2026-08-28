@@ -2,7 +2,7 @@
 CoverageGate compares test coverage of the current branch against the
 base branch (e.g. main). It runs tests in a temporary Git worktree to prevent
 mutating the current workspace, ensuring test coverage does not drop beyond
-a threshold.
+a threshold, and enforces an absolute minimum coverage floor.
 */
 
 package gates
@@ -15,6 +15,15 @@ import (
 	"strconv"
 	"strings"
 )
+
+// coverageFloor is the minimum acceptable absolute coverage (in percent) for
+// the NewPkgs-scoped metric this gate computes. It is pinned just below the
+// measured reality on the current branch (~68.9%): the previous implementation
+// only checked the delta against the base branch, so a consistently low
+// coverage would silently pass.
+//
+// TODO(S6-SD-35): ratchet toward 90% per conventions.
+const coverageFloor = 68.0
 
 // pkgToDir converts a module-qualified package path like
 // "social-network/internal/user" to its directory path.
@@ -40,6 +49,31 @@ func hasGoFiles(dir string) (bool, error) {
 	return false, nil
 }
 
+// existingPkgsIn returns the subset of pkgs whose directory exists under root
+// and contains at least one .go file. Both the baseline and the current
+// coverage runs filter NewPkgs through this same helper so that package
+// selection is symmetric and deterministic; packages that do not exist in a
+// given checkout are skipped.
+func existingPkgsIn(root string, pkgs []string) []string {
+	existing := make([]string, 0, len(pkgs))
+	for _, pkg := range pkgs {
+		dir := pkgToDir(pkg)
+		if dir == "" {
+			continue
+		}
+		pkgDir := filepath.Join(root, dir)
+		info, err := os.Stat(pkgDir)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		hasGoFile, _ := hasGoFiles(pkgDir)
+		if hasGoFile {
+			existing = append(existing, pkg)
+		}
+	}
+	return existing
+}
+
 // CoverageGate compares branch coverage vs base branch (Gate #13).
 // Uses git worktree to avoid mutating the active workspace.
 type CoverageGate struct {
@@ -63,8 +97,8 @@ func (g *CoverageGate) Run() Result {
 	if err != nil {
 		return Result{
 			Gate:    g.Name(),
-			Status:  "PASS",
-			Message: fmt.Sprintf("checked: %s | why: %s | status: OK - could not compute baseline: %v", what, why, err),
+			Status:  "FAIL",
+			Message: fmt.Sprintf("checked: %s | why: %s | status: FAIL - could not compute baseline: %v", what, why, err),
 		}
 	}
 
@@ -73,17 +107,28 @@ func (g *CoverageGate) Run() Result {
 	if err != nil {
 		return Result{
 			Gate:    g.Name(),
-			Status:  "PASS",
-			Message: fmt.Sprintf("checked: %s | why: %s | status: OK - could not compute branch coverage: %v", what, why, err),
+			Status:  "FAIL",
+			Message: fmt.Sprintf("checked: %s | why: %s | status: FAIL - could not compute branch coverage: %v", what, why, err),
+		}
+	}
+
+	// Absolute floor: regardless of the delta, coverage below the floor fails.
+	if branchCov < coverageFloor {
+		return Result{
+			Gate:   g.Name(),
+			Status: "FAIL",
+			Message: fmt.Sprintf("checked: %s | why: %s | status: FAIL - branch coverage %.1f%% is below the absolute floor of %.1f%% | debug: run 'go test -coverprofile=coverage.out ./...' to inspect coverage and add missing tests",
+				what, why, branchCov, coverageFloor),
 		}
 	}
 
 	delta := branchCov - baseCov
 	if delta < -threshold {
 		return Result{
-			Gate:    g.Name(),
-			Status:  "FAIL",
-			Message: fmt.Sprintf("checked: %s | why: %s | status: FAIL - coverage dropped by %.1f%% (base: %.1f%% -> current: %.1f%%) exceeding threshold %.1f%% | debug: run 'go test -coverprofile=coverage.out ./...' to inspect coverage and add missing tests", what, why, -delta, baseCov, branchCov, threshold),
+			Gate:   g.Name(),
+			Status: "FAIL",
+			Message: fmt.Sprintf("checked: %s | why: %s | status: FAIL - coverage dropped by %.1f%% (base: %.1f%% -> current: %.1f%%) exceeding threshold %.1f%% | debug: run 'go test -coverprofile=coverage.out ./...' to inspect coverage and add missing tests",
+				what, why, -delta, baseCov, branchCov, threshold),
 		}
 	}
 
@@ -94,47 +139,45 @@ func (g *CoverageGate) Run() Result {
 	}
 }
 
+// newGateTempDir creates a uniquely-named temp directory for gate artifacts.
+// Fixed paths under os.TempDir() raced between concurrent gate runs.
+func newGateTempDir() (string, error) {
+	tempDir, err := os.MkdirTemp("", "sn-gate-cov-*")
+	if err != nil {
+		return "", fmt.Errorf("create temp dir: %w", err)
+	}
+	return tempDir, nil
+}
+
 func getBaselineCoverage(baseBranch string) (float64, error) {
-	tempDir := filepath.Join(os.TempDir(), "sn-gate-cov-base")
-	// Clean up stale tempdir and worktree registration from prior crashed runs
-	// #nosec G204
-	_ = ExecCommand("git", "worktree", "remove", "--force", tempDir).Run()
-	_ = os.RemoveAll(tempDir)
-	defer func() { _ = os.RemoveAll(tempDir) }()
+	tempDir, err := newGateTempDir()
+	if err != nil {
+		return 0, err
+	}
+	worktreeDir := filepath.Join(tempDir, "worktree")
+	defer func() {
+		// Unregister the worktree first (no-op if never registered), then
+		// drop the per-run directory with the coverage profile in it.
+		// #nosec G204
+		_ = ExecCommand("git", "worktree", "remove", "--force", worktreeDir).Run()
+		_ = os.RemoveAll(tempDir)
+	}()
 
 	// Create worktree (--detach avoids failure if baseBranch is checked out)
 	// #nosec G204
-	add := ExecCommand("git", "worktree", "add", "--detach", tempDir, baseBranch)
+	add := ExecCommand("git", "worktree", "add", "--detach", worktreeDir, baseBranch)
 	if err := add.Run(); err != nil {
 		return 0, fmt.Errorf("git worktree add: %w", err)
 	}
-	defer func() {
-		// #nosec G204
-		_ = ExecCommand("git", "worktree", "remove", "--force", tempDir).Run()
-	}()
 
-	// Run tests in worktree (only packages that exist in the worktree)
-	covFile := filepath.Join(tempDir, "coverage.out")
-	existingPkgs := make([]string, 0, len(NewPkgs))
-	for _, pkg := range NewPkgs {
-		dir := pkgToDir(pkg)
-		if dir == "" {
-			continue
-		}
-		pkgDir := filepath.Join(tempDir, dir)
-		info, err := os.Stat(pkgDir)
-		if err != nil || !info.IsDir() {
-			continue
-		}
-		hasGoFile, _ := hasGoFiles(pkgDir)
-		if hasGoFile {
-			existingPkgs = append(existingPkgs, pkg)
-		}
-	}
+	// Run tests in worktree (only packages that exist in the worktree).
+	// covFile is unique per run because tempDir is unique per run.
+	covFile := filepath.Join(tempDir, "coverage-base.out")
+	existingPkgs := existingPkgsIn(worktreeDir, NewPkgs)
 	args := append([]string{"test", "-coverprofile=" + covFile}, existingPkgs...)
 	// #nosec G204
 	testCmd := ExecCommand("go", args...)
-	testCmd.Dir = tempDir
+	testCmd.Dir = worktreeDir
 	if err := testCmd.Run(); err != nil {
 		return 0, fmt.Errorf("go test in worktree: %w", err)
 	}
@@ -143,10 +186,16 @@ func getBaselineCoverage(baseBranch string) (float64, error) {
 }
 
 func getCurrentCoverage() (float64, error) {
-	covFile := filepath.Join(os.TempDir(), "sn-gate-cov-branch.out")
-	defer func() { _ = os.Remove(covFile) }()
+	tempDir, err := newGateTempDir()
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = os.RemoveAll(tempDir) }()
 
-	args := append([]string{"test", "-coverprofile=" + covFile}, NewPkgs...)
+	// Same existence filter as the baseline run, applied to the current
+	// checkout, so package selection is symmetric.
+	covFile := filepath.Join(tempDir, "coverage-branch.out")
+	args := append([]string{"test", "-coverprofile=" + covFile}, existingPkgsIn(".", NewPkgs)...)
 	// #nosec G204
 	testCmd := ExecCommand("go", args...)
 	if err := testCmd.Run(); err != nil {
@@ -163,12 +212,26 @@ func parseCoverageFile(path string) (float64, error) {
 	if err != nil {
 		return 0, err
 	}
+	return parseCoverageTotal(string(out))
+}
 
-	// Last line: "total: (statements) XX.X%"
-	scanner := bufio.NewScanner(strings.NewReader(string(out)))
+// parseCoverageTotal extracts the aggregate coverage percentage from the
+// output of 'go tool cover -func'. The last non-empty line must be the
+// aggregate line ("total: (statements) XX.X%"); anything else is an error so
+// that malformed or truncated output fails the gate instead of passing it.
+func parseCoverageTotal(out string) (float64, error) {
+	scanner := bufio.NewScanner(strings.NewReader(out))
 	var lastLine string
 	for scanner.Scan() {
-		lastLine = scanner.Text()
+		if text := strings.TrimSpace(scanner.Text()); text != "" {
+			lastLine = text
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return 0, fmt.Errorf("read coverage output: %w", err)
+	}
+	if !strings.HasPrefix(lastLine, "total:") {
+		return 0, fmt.Errorf("unexpected coverage output, missing 'total:' line: %q", lastLine)
 	}
 
 	fields := strings.Fields(lastLine)
