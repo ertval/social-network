@@ -44,7 +44,7 @@ graph TD
 ### Phase 2: Plan (Architectural & Strategy Planning Subagent)
 *Goal: Design the solution and construct an execution checklist. Do not write implementation code.*
 1. **Determine Branch Name**:
-   - Resolve Gitea username: run `cat ~/.config/tea/config.yml | grep 'user:' | head -1 | awk '{print $2}'` to get the correct dev username.
+   - Resolve Gitea username via CLI (do NOT parse `~/.config/tea/config.yml`): `GITEA_USER=$(tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')` — fail hard if empty (`tea whoami` takes NO `--output` flag).
    - Verify resolved username is in known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`. If not, flag error.
    - Choose a branch name matching the convention: `<username>/<ticket/issue-ID>-<detail>` (e.g., `ekaramet/S1-BE-01-db-factory` or `smichail/42-oauth-scan-fix`).
 2. **Define DDD Strategy**:

@@ -28,7 +28,7 @@ This document defines the roles, system instructions, and quality gates for the 
 * **Goal**: Formulate the technical design, verify architectural rules, and create a step-by-step checklist.
 * **Context**: Reads `.agents/scratch/research.md` and repository guidelines.
 * **Instructions**:
-  - Resolve Gitea username: run `cat ~/.config/tea/config.yml | grep 'user:' | head -1 | awk '{print $2}'` to get the correct dev username.
+   - Resolve Gitea username via CLI (do NOT parse `~/.config/tea/config.yml`): `GITEA_USER=$(tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')` — fail hard if empty (`tea whoami` takes NO `--output` flag).
   - Verify resolved username is in known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`. If not, flag error.
   - Plan the target branch name using the pattern: `<username>/<ticket/issue-ID>-<detail>`.
   - Design structs, interfaces, and public API changes.

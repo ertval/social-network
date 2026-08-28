@@ -249,7 +249,7 @@ Branches must be named in the following format:
 <username>/<ticket/issue-ID>-<detail>
 ```
 
-- **username**: Your own Gitea username — resolve via `tea whoami` or `cat ~/.config/tea/config.yml | grep 'user:' | head -1 | awk '{print $2}'`. Known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`
+- **username**: Your own Gitea username — resolve via `tea whoami` CLI: `GITEA_USER=$(tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')` (do NOT parse `~/.config/tea/config.yml`; `tea whoami` takes NO `--output` flag). Known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`
 - **ticket/issue-ID**: Ticket ID from `docs/sprints/ticket-tracker.md` (e.g. `S3-BE-01`) or GitHub/Gitea issue number (e.g. `42`). **Required** — maps branch to work item.
 - **detail**: kebab-case description (e.g. `db-factory`, `fix-sqlite-busy-timeout`).
 

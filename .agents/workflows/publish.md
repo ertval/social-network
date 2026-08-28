@@ -86,13 +86,15 @@ Once the PR message is written and saved to `.git/PR_DESCRIPTION.md`, execute th
     - Fetch all known devs from conventions, minus the PR author:
       ```bash
       KNOWN_DEVS="epapamic,ekaramet,dkotsi,geoikonomou,smichail"
-      PR_AUTHOR=$(rtk tea whoami 2>/dev/null | head -1)
+       PR_AUTHOR=$(rtk tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')
       # Remove PR author from the list (if present)
       REVIEWERS=$(echo "$KNOWN_DEVS" | python3 -c "import sys; author='$PR_AUTHOR'; devs=sys.stdin.read().strip().split(','); print(','.join(d for d in devs if d != author))" 2>/dev/null)
       # Also fetch collaborators from API and merge (to catch any devs not in the static list)
+      # Prefer TEA token via env or `tea` auth — avoid parsing ~/.config/tea/config.yml directly.
+      TEA_TOKEN=$(tea login list --output simple 2>/dev/null | awk '/zone01/{print $NF}' 2>/dev/null; cat ~/.config/tea/config.yml 2>/dev/null | grep -A10 'zone01' | grep token | awk '{print $2}')
       API_COLLABS=$(rtk curl -s \
         "https://platform.zone01.gr/git/api/v1/repos/dkotsi/social-network/collaborators" \
-        -H "Authorization: token $(grep -A10 'zone01' ~/.config/tea/config.yml | grep token | awk '{print $2}')" \
+        -H "Authorization: token ${TEA_TOKEN}" \
         2>/dev/null | python3 -c "import json,sys; author='$PR_AUTHOR'; users=json.load(sys.stdin); print(','.join(u['login'] for u in users if u['login']!=author))" 2>/dev/null)
       ALL_REVIEWERS=$(echo "$REVIEWERS,$API_COLLABS" | python3 -c "import sys; parts=sys.stdin.read().strip().split(','); print(','.join(dict.fromkeys(d for d in parts if d)))" 2>/dev/null)
       ```
@@ -102,13 +104,12 @@ Once the PR message is written and saved to `.git/PR_DESCRIPTION.md`, execute th
         --title "[Ticket ID]: [Brief Title]" \
         --description "$(cat .git/PR_DESCRIPTION.md)" \
         --base main \
-        --head [branch-name] \
-        --output simple)
+        --head [branch-name])
       echo "$PR_OUTPUT"
       ```
-    - Extract the PR number and add all reviewers via `tea pulls edit`:
+    - Extract the PR number and add all reviewers via `tea pulls edit` (note: `tea pulls create` has NO `--output` flag):
       ```bash
-      PR_NUMBER=$(echo "$PR_OUTPUT" | grep -oP '#\K\d+' | head -1)
+      PR_NUMBER=$(echo "$PR_OUTPUT" | grep -oE '#?[0-9]+' | tr -d '#' | head -1)
       rtk tea pulls edit --add-reviewers "$ALL_REVIEWERS" "$PR_NUMBER"
       ```
     - Print the generated PR URL and details to the user.

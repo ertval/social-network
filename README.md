@@ -450,7 +450,7 @@ bun update             # update all packages per semver ranges
 
 All branches must match the naming schema: `<username>/<ticket/issue-ID>-<detail>`
 
-- _Username_: Your own Gitea username — resolve via `tea whoami` or `cat ~/.config/tea/config.yml | grep 'user:' | head -1 | awk '{print $2}'`. Known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`
+- _Username_: Your own Gitea username — resolve via `tea whoami` CLI: `GITEA_USER=$(tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')` (do NOT parse `~/.config/tea/config.yml`; `tea whoami` takes NO `--output` flag). Known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`
 - _ticket/issue-ID_: Ticket ID from `docs/sprints/ticket-tracker.md` (e.g. `S3-BE-01`) or GitHub/Gitea issue number (e.g. `42`). **Required** — maps branch to work item.
 - _Detail_: kebab-case description (e.g. `db-factory`, `fix-sqlite-busy-timeout`).
 - _Examples_: `ekaramet/S1-BE-05-db-factory`, `geoikonomou/42-fix-sqlite-busy-timeout`

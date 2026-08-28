@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SD-QA Defect Payload",
+  "description": "Typed defect payload for sd-qa-orchestrator loop. Gate and review defects share this schema.",
+  "type": "object",
+  "required": ["iteration", "failure_type", "location", "observed", "expected", "reproduction", "remediation"],
+  "properties": {
+    "iteration": { "type": "integer", "minimum": 1 },
+    "failure_type": { "type": "string", "enum": ["StandardsViolation", "SpecOmission", "SecurityDefect", "ConcurrencyRisk", "GateViolation"] },
+    "location": { "type": "string", "pattern": "^[\\w/.-]+\\.go:\\d+(-\\d+)?$", "description": "file:line or file:line-line, e.g. internal/user/service.go:42" },
+    "observed": { "type": "string", "minLength": 10 },
+    "expected": { "type": "string", "minLength": 10 },
+    "reproduction": { "type": "string", "minLength": 5, "description": "Exact CLI command or test name that reproduces the defect" },
+    "remediation": { "type": "string", "minLength": 10 },
+    "evidence": { "type": "string", "description": "Past CommandOutput excerpt + file:line + spec § quote" },
+    "severity": { "type": "string", "enum": ["critical", "major", "minor"], "default": "major" }
+  },
+  "additionalProperties": false
+}

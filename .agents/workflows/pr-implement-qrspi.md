@@ -82,7 +82,7 @@ graph TD
 
 ### Stage 6: Worktree / Branch (Environment Setup Subagent)
 *Goal: Provision the development branch and prepare the workspace.*
-1. Resolve Gitea username: run `cat ~/.config/tea/config.yml | grep 'user:' | head -1 | awk '{print $2}'` to get the correct dev username.
+1. Resolve Gitea username via CLI (do NOT parse `~/.config/tea/config.yml`): `GITEA_USER=$(tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')` — fail hard if empty (`tea whoami` takes NO `--output` flag).
 2. Verify resolved username is in known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`. If not, flag error.
 3. Determine the branch name based on the convention: `<username>/<ticket/issue-ID>-<detail>` (e.g. `geoikonomou/S1-BE-05-db-factory`).
 4. Checkout the branch:

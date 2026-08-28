@@ -63,7 +63,7 @@ This document defines the roles, system instructions, and quality gates for the 
 * **Persona**: Git Environment Configurer.
 * **Goal**: Prepare the git branch and verify workspace health.
 * **Instructions**:
-  - Resolve Gitea username: run `cat ~/.config/tea/config.yml | grep 'user:' | head -1 | awk '{print $2}'` to get the correct dev username.
+   - Resolve Gitea username via CLI (do NOT parse `~/.config/tea/config.yml`): `GITEA_USER=$(tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')` — fail hard if empty (`tea whoami` takes NO `--output` flag).
   - Verify resolved username is in known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`. If not, flag error.
   - Enforce branch naming conventions: `<username>/<ticket/issue-ID>-<detail>`.
   - Checkout and verify clean status.

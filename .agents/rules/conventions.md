@@ -160,7 +160,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
 - **Trunk-based**: feature branches ≤ 3 days. Squash merge into `main`.
 - **Branch**: `<username>/<ticket-ID>-<detail>` (e.g. `epapamic/S1-BE-05-db-factory`).
   - **username**: Your own Gitea username — known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`. Use your own (e.g. `ekaramet/...`), not the `origin` remote owner.
-  - **Username Resolution**: Run `cat ~/.config/tea/config.yml | grep 'user:' | head -1 | awk '{print $2}'` to get the correct Gitea username. This is the `user` field from the default tea login.
+  - **Username Resolution**: Resolve via `tea` CLI (do NOT parse `~/.config/tea/config.yml` — its `logins:` structure is nested and may change). Run `GITEA_USER=$(tea whoami 2>/dev/null | awk '/^ *#/{print $2; exit}')` and fail hard if empty (see `.agents/workflows/sd-qa-orchestrator.md` Phase 0 for the verified snippet; `tea whoami` takes NO `--output` flag).
   - **Username Verification**: After resolving, confirm the username is in the known devs set (`epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail`). If not, flag error — branch will fail PR validation.
   - **ticket/issue-ID**: The ticket ID from `docs/sprints/ticket-tracker.md` (e.g. `S3-BE-01`) or the GitHub/Gitea issue number (e.g. `42`). This field is **required** — it maps the branch to its work item for traceability.
   - **detail**: kebab-case description of the change (e.g. `db-factory`, `fix-sqlite-busy-timeout`).
@@ -168,7 +168,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
     - `ekaramet/S1-BE-05-db-factory`
     - `dkotsi/S3-FE-14-follow-button`
     - `smichail/42-oauth-scan-fix`
-- **Commits**: Conventional Commits. Scopes: `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `dev`, `gates`. (`vote` absorbed into `topic/` and `comment/`.)
+- **Commits**: Conventional Commits. Scopes (must match `internal/gates/gate_branch.go` `commitPattern` allowlist): `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `docs`, `dev`, `gates`, `notification`, `notifications`, `settings`, `audit`, `skills`, `grill-me`, `lint`, `tracker`, `ticket-tracker`, `sprint`, `qa-orchestrator`. (`vote` absorbed into `topic/` and `comment/`.)
 - **PR template**: copy `.github/PULL_REQUEST_TEMPLATE.md` → `.git/PR_DESCRIPTION.md`, fill in.
 - **Reviewers**: When opening a PR, always assign all other team developers (`epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail` excluding the PR author) as requested reviewers via `tea pulls edit --add-reviewers "<other-devs>" <PR_NUMBER>`.
 

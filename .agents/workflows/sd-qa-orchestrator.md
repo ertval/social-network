@@ -20,7 +20,7 @@ It features:
 
 ```mermaid
 flowchart TD
-    Init["Phase 0: Pre-Flight, Allowlist & Workspace Check"] --> Discovery["Phase 1: Discover Next Unblocked SD-QA Ticket<br>(docs/sprints/ticket-tracker.md)"]
+    Init["Phase 0: Pre-Flight, Allowlist & Workspace Check"] --> Discovery["Phase 1: Discover Next Unblocked SD-QA Ticket<br>(ticket-tracker.md + durable session-state.md guard)"]
     
     Discovery --> CheckQueue{"Unblocked Ticket Found?"}
     CheckQueue -- No / All Done --> Done(["All SD-QA Work Completed 🎉"])
@@ -28,25 +28,25 @@ flowchart TD
     CheckQueue -- Yes --> Branch["Phase 2: Provision Branch (Idempotent)<br><code>&lt;username&gt;/&lt;ticket&gt;-&lt;detail&gt;</code>"]
     Branch --> SubGrill["Phase 3: Run USER GRILL SESSION Subagent<br>(Clarify Ambiguity, Edge Cases & Decisions)"]
     SubGrill --> SubResearch["Phase 4: Spawn RESEARCH Subagent<br>(Spec + Codebase Context + TDD Plan)"]
-    SubResearch --> SubImpl["Phase 5: Spawn IMPLEMENT Subagent<br>(TDD Red-Green + Surgical Changes + Commits)"]
+    SubResearch --> SubImpl["Phase 5: Spawn IMPLEMENT Subagent<br>(TDD Vertical Red→Green→Refactor + Surgical Commits)"]
     
-    SubImpl --> Gatekeeper["Phase 6A: Fail-Fast Deterministic Gatekeeper<br>(PATH... make gates: 14/14 checks)"]
-    Gatekeeper -- "Gate Fails" --> GenDefectA["Write Structured Defect Payload<br><code>.agents/scratch/defects-&lt;id&gt;-iterN.md</code>"]
+    SubImpl --> Gatekeeper["Phase 6A: Fail-Fast Deterministic Gatekeeper<br>(timeout 5m make gates, fail→defect payload, skip Review)"]
+    Gatekeeper -- "Gate Fails (GateViolation)" --> GenDefectA["Write Structured Defect Payload<br><code>.agents/scratch/defects-&lt;id&gt;-iterN.md</code><br>(via parse-gate-defects.mjs + schema)"]
     
-    Gatekeeper -- "14/14 Gates PASS" --> SubReview["Phase 6B: Spawn ADVERSARIAL REVIEW Subagent<br>(Two-Axis: Standards vs Spec Compliance)"]
+    Gatekeeper -- "Overall PASS (14 gates, SKIPs allowed)" --> SubReview["Phase 6B: Spawn ADVERSARIAL REVIEW Subagent<br>(Two-Axis: Semantic Standards vs Spec, bounded diff)"]
     
     SubReview --> ReviewVerdict{"Review Passed?"}
-    ReviewVerdict -- "FAIL (Defects Found)" --> GenDefectB["Write Structured Defect Payload<br><code>.agents/scratch/defects-&lt;id&gt;-iterN.md</code>"]
+    ReviewVerdict -- "FAIL (Defects Found, Evidence+Repro)" --> GenDefectB["Write Structured Defect Payload<br><code>.agents/scratch/defects-&lt;id&gt;-iterN.md</code><br>(schema-validated, with CommandOutput)"]
     
-    GenDefectA & GenDefectB --> CheckCircuit{"Iteration &lt;= 3? AND Converging?"}
+    GenDefectA & GenDefectB --> CheckCircuit{"Iteration &lt;= 3? AND Converging?<br>(±5 lines, count ↓)"}
     CheckCircuit -- "Yes (Retry Budget)" --> Route{"Defect Failure Type?"}
-    Route -- "StandardsViolation /<br>ConcurrencyRisk" --> SubImpl
+    Route -- "StandardsViolation /<br>ConcurrencyRisk /<br>GateViolation" --> SubImpl
     Route -- "SpecOmission /<br>SecurityDefect" --> SubResearch
-    CheckCircuit -- "No (Circuit Tripped) or Non-Converging" --> Rollback["Phase 6C: Quarantine Branch & Clean Workspace<br>(Flag Ticket Blocked in Tracker)"]
+    CheckCircuit -- "No (Circuit Tripped) or Non-Converging" --> Rollback["Phase 6C: Quarantine Branch & Clean Workspace<br>(Flag Blocked, Preserve Archive, Scoped Clean Only)"]
     Rollback --> Discovery
     
-    ReviewVerdict -- "PASS" --> Publish["Phase 7: Push & Create PR via 'tea'<br>(Embed Gate Evidence & Assign Reviewers)"]
-    Publish --> UpdateTracker["Phase 8: Atomic Documentation & Tracker Sync<br>(ticket-tracker.md, OpenAPI, Archive Scratch)"]
+    ReviewVerdict -- "PASS" --> Publish["Phase 7: Push & Create PR via 'tea'<br>(Embed Gate Evidence & Assign Reviewers, Fail-Stop)"]
+    Publish --> UpdateTracker["Phase 8: Atomic Documentation & Tracker Sync<br>(Commit & Push on Feature Branch Before Checkout Main)"]
     UpdateTracker --> Discovery
 ```
 
@@ -79,9 +79,9 @@ flowchart TD
    OTHER_DEVS=$(echo "$ALL_DEVS" | tr ',' '\n' | grep -v "^${GITEA_USER}$" | tr '\n' ',' | sed 's/,$//')
    ```
    *Note*: the reviewer set always excludes the PR author (5 devs − 1 = 4 reviewers).
-4. **Ensure Clean Base on `main`**:
+4. **Ensure Clean Base on `main`** (retry transient network failures):
    ```bash
-   git checkout main && git pull origin main
+   for i in 1 2 3; do git checkout main && git pull origin main && break || { echo "retry $i/3..."; sleep $((2**i)); }; done
    ```
 
 ---
@@ -94,7 +94,10 @@ The Orchestrator inspects `docs/sprints/ticket-tracker.md` to identify the next 
    - Confirm prerequisite slices/code exist (e.g. backend slices compiled for contract/integration tests, legacy code cleanups completed for 12-factor config).
    - If a ticket requires Playwright and Playwright is unconfigured, prioritize the Playwright setup ticket (`S6-SD-31`) first before journey tickets.
 3. **Selection**: Select the highest priority unblocked ticket and extract its `TICKET_ID`, `TITLE`, and sprint context.
-4. **Session Termination Guard** (outer-loop safety): the Orchestrator maintains `.agents/scratch/session-state.md` listing every `TICKET_ID` attempted this session — append the ID at selection time.
+4. **Session Termination Guard** (outer-loop safety): the Orchestrator maintains durable `.agents/state/session-state.md` (OUTSIDE `.agents/scratch/`) listing every `TICKET_ID` attempted this session — append the ID at selection time. Create it once at session start:
+   ```bash
+   mkdir -p .agents/state/ && touch .agents/state/session-state.md
+   ```
    - Skip any candidate ticket already present in the attempted set (prevents infinite rediscovery when tracker sync failed).
    - If **all** remaining unblocked tickets are already in the attempted set, end the session gracefully with a per-ticket outcome summary instead of looping.
 
@@ -158,13 +161,14 @@ You are the RESEARCH Subagent for ticket: {{TICKET_ID}} - {{TICKET_TITLE}}.
 Your goal is to inspect the codebase, incorporate user decisions from `.agents/scratch/grill-{{TICKET_ID}}.md`, and produce a detailed TDD plan.
 
 ### Tasks:
+0. If this is a re-plan iteration (defect payload exists for this `{{TICKET_ID}}`), read the latest `.agents/scratch/defects-{{TICKET_ID}}-iter*.md` and the prior `research-{{TICKET_ID}}.md`; diagnose why the spec/standard was missed before re-planning.
 1. Inspect target files, structs, and interfaces in `internal/`, `cmd/`, `test/`, or `scripts/`.
 2. Ensure compliance with `.agents/rules/conventions.md` (D1-D6 vertical slice boundaries, SQLite rules, OWASP security rules).
 3. Specify exact files to `[NEW]` (create) or `[MODIFY]`.
-4. Define the TDD test matrix:
-   - **RED**: Exact test cases and assertions to write first.
-   - **GREEN**: Minimal implementation logic.
-   - **REFACTOR**: Code cleanup and boundary verification.
+4. Define the TDD test matrix as an **ordered list of vertical slices** (NOT a bulk batch) — each entry is one behavior:
+   - **RED**: ONE failing test and assertion to write first (run `go test -race ./...` — must fail; capture output).
+   - **GREEN**: Minimal implementation for that ONE test (run — must pass).
+   - **REFACTOR**: Cleanup only after GREEN.
 
 Save output to `.agents/scratch/research-{{TICKET_ID}}.md`.
 ```
@@ -188,10 +192,12 @@ Your goal is to implement the changes according to `.agents/scratch/research-{{T
 - If this is a fix iteration (N > 1), read the latest defect report: `.agents/scratch/defects-{{TICKET_ID}}-iter{{ITERATION}}.md`
 
 ### Mandatory Rules & Budgets:
-1. Strict TDD (.agents/skills/tdd/SKILL.md):
-   - Step 1 (RED): Write failing tests in `*_test.go`. Run them to confirm they fail.
-   - Step 2 (GREEN): Write the minimum code necessary to make the tests pass.
-   - Step 3 (REFACTOR): Clean up and ensure tests remain green.
+1. Strict TDD — **vertical tracer bullet** (.agents/skills/tdd/SKILL.md:18-41,62-81 — never bulk/horizontal):
+   - For EACH behavior in the matrix, do RED → GREEN → commit before the next behavior; never batch RED across multiple behaviors; never REFACTOR while RED.
+   - Step 1 (RED): Write **ONE** failing test in `*_test.go`. Run `go test -race ./...` — must fail (capture failure output as evidence).
+   - Step 2 (GREEN): Write the minimum code necessary to make **that ONE test** pass (run — must pass).
+   - Step 3 (REFACTOR): Clean up only after GREEN and ensure tests remain green. Commit per vertical slice (`test(scope):`/`feat(scope):` then `refactor(scope):`).
+   - Commit cadence: commit per slice (RED+GREEN together or separate `test:` then `feat:`) before starting the next slice; never squash the entire ticket into a single commit.
 2. Karpathy Guidelines:
    - Simplicity First: Write minimum necessary code. Nothing speculative.
    - Surgical Changes: Touch only what you must. Match existing codebase style.
@@ -200,8 +206,8 @@ Your goal is to implement the changes according to `.agents/scratch/research-{{T
    - D1-D6 rules (no cross-slice transport/store imports).
    - SQLite: Parameterized queries (`?`), WAL mode, busy timeout, `SetMaxOpenConns(1)`.
    - Security: Origin checks, bcrypt >= 12, safe goroutine recovery (`defer recover()`).
-4. Oscillation Tripwire: If the same compilation or test failure persists across 3 consecutive edits to the same file, stop and re-evaluate from first principles.
-5. Commit Conventions: Commit using Conventional Commits `<type>(<scope>): <detail>` matching `gate_branch.go`.
+4. Oscillation Tripwire: If the same compilation or test failure persists across 3 consecutive edits to the same file, stop edits, write `.agents/scratch/tripwire-{{TICKET_ID}}.md` with the failure log, and escalate to Research re-plan or trip the circuit breaker — never silently stall.
+5. Commit Conventions: Commit using Conventional Commits `<type>(<scope>): <detail>` matching `gate_branch.go` (`feat|fix|test|refactor|chore|docs|...` with allowlisted scopes `tracker|qa-orchestrator|sprint|...`).
 
 Run package tests with `go test -v -race ./...` before reporting completion.
 ```
@@ -213,11 +219,13 @@ Run package tests with `go test -v -race ./...` before reporting completion.
 The evaluation operates as a **two-tier cascade**:
 
 #### Phase 6A: Fail-Fast Deterministic Gatekeeper
-Before consuming tokens on qualitative semantic reviews, the Orchestrator executes all deterministic repository gates:
+Before consuming tokens on qualitative semantic reviews, the Orchestrator executes all deterministic repository gates. `Overall PASS` means no `FAIL` (SKIPs like `scope-drift` informational are allowed — never require literal `14/14 PASS` string):
 ```bash
-mkdir -p .agents/scratch/
-PATH=$(go env GOPATH)/bin:$PATH make gates > .agents/scratch/gate-output-{{TICKET_ID}}.txt 2>&1
+mkdir -p .agents/scratch/ .agents/state/
+timeout 300 bash -c 'PATH=$(go env GOPATH)/bin:$PATH make gates' > .agents/scratch/gate-output-{{TICKET_ID}}.txt 2>&1
 GATE_STATUS=$?
+# On gate failure, translate JSON report to defect payload via:
+#   node scripts/parse-gate-defects.mjs .agents/scratch/gate-output-{{TICKET_ID}}.txt > .agents/scratch/defects-{{TICKET_ID}}-iter{{ITERATION}}.md
 ```
 * **If `GATE_STATUS != 0` (Deterministic Gates Failed)**:
   1. Parse the gate failure output.
@@ -235,18 +243,20 @@ If and only if all 14 deterministic gates are 100% green, spawn the Adversarial 
 You are the ADVERSARIAL REVIEW Subagent for ticket: {{TICKET_ID}} on branch `{{BRANCH_NAME}}`.
 All 14 deterministic gates (`make gates`) have PASSED. Your goal is to conduct an adversarial semantic audit across two orthogonal axes.
 
-### Two-Axis Semantic Audit:
-- **Axis 1: Standards & Architectural Compliance**:
-  - D1-D6 boundary rules (no cross-slice transport/store imports).
-  - Concurrency safety: WebSocket read/write loops have `defer recover()`, tickers have stop channels.
-  - Security: Parameterized SQL, MIME validation (`http.DetectContentType`), origin check, bcrypt cost >= 12.
+### Two-Axis Semantic Audit (orthogonal — do NOT re-litigate deterministic PASS):
+- **Axis 1: Semantic Standards & Architectural Compliance** — ONLY checks that deterministic gates cannot cover or that require semantic judgment. **Do NOT re-report** deterministic PASS (e.g. `D5 import violations`, `SQL concat`, `CheckOrigin`, `bcrypt cost` already gated). Focus on:
+  - Concurrency subtlety: WebSocket read/write loops have `defer recover()`, tickers have stop channels, Event Bus `defer recover()` isolation (no deterministic gate for `defer recover`/ticker-stop).
+  - MIME subtlety: `http.DetectContentType` on first 512 bytes with allowlist `image/jpeg|png|gif` (no deterministic gate).
+  - Event Bus ID-only refs, narrow consumer interfaces, no cross-slice SQL joins (semantic correctness beyond import lint).
+  - Contract semantics: route prefixes `/api/` vs `/api/v1/`, error status codes, spec tradeoffs from `grill-{{TICKET_ID}}.md`.
 - **Axis 2: Spec & Requirements Fidelity**:
-  - Compare `git diff main...HEAD` against `docs/sprints/sprint-X.md#{{TICKET_ID}}`, `docs/requirements/audit.md`, and `.agents/scratch/grill-{{TICKET_ID}}.md`.
+  - Compare **bounded diff** (`git diff -U3 --stat` + `git diff main...HEAD -- <touched-files>` capped at ~4k lines; full `main...HEAD` is unbounded and will truncate LLM context) against `docs/sprints/sprint-X.md#{{TICKET_ID}}`, `docs/requirements/audit.md`, and `.agents/scratch/grill-{{TICKET_ID}}.md`.
   - Check for scope creep, intent inversion, or missed edge cases.
 
-### Reproduction Rigor:
-- Every reported defect MUST include an **executed reproduction**: run the command/test listed in `Reproduction` BEFORE reporting the defect.
+### Reproduction Rigor & Citation Grounding:
+- Every reported defect MUST include an **executed reproduction**: run the command/test listed in `Reproduction` BEFORE reporting the defect. **Cite evidence**: paste the `CommandOutput` excerpt and a `file:line + spec § + quote` anchor. Orchestrator SHOULD audit `defects-*.md:Reproduction` against tool-call logs and reject `VERDICT:FAIL` without evidence.
 - If a defect cannot be reproduced, downgrade it to a note (observation) — never report it as a `FAIL`.
+- Defect payloads MUST validate against the JSON schema at `.agents/defect-schema.json` (enum `Failure Type`, `Location` regex `^[\w/.-]+\.go:\d+(-\d+)?$`, required `Reproduction` + `Evidence`). Use `scripts/parse-gate-defects.mjs` to translate `make gates` JSON (`internal/gates/runner.go WriteJSON`) into the same schema for gate failures.
 
 ### Output Verdict:
 - If all checks pass: Output `VERDICT: PASS`.
@@ -264,11 +274,14 @@ All 14 deterministic gates (`make gates`) have PASSED. Your goal is to conduct a
 
 #### Phase 6C: Defect Feedback Loop & Rollback Protocol
 - **If Review Reports `FAIL` and `ITERATION <= 3`**:
-  1. Pass `.agents/scratch/defects-{{TICKET_ID}}-iter{{ITERATION}}.md` to the **Implementation Subagent**.
-  2. **Cross-Iteration Convergence Check** (mandatory before looping back): diff the new defect payload against previous iterations' payloads (`.agents/scratch/defects-{{TICKET_ID}}-iter*.md`). If the SAME defect (same `Location` + same `Failure Type`) recurs, trip the circuit breaker immediately regardless of iteration count — the loop is not converging.
-  3. **Failure-Type Routing**:
+  1. Pass `.agents/scratch/defects-{{TICKET_ID}}-iter{{ITERATION}}.md` to the appropriate subagent (per routing below).
+  2. **Cross-Iteration Convergence Check** (mandatory before looping back): diff the new defect payload against previous iterations' payloads (`.agents/scratch/defects-{{TICKET_ID}}-iter*.md`). Trip immediately if ANY of:
+     - The SAME defect recurs within ±5 lines (`Location` ±5 lines + same `Failure Type`) — syntactic shift of the same root cause is still non-convergence.
+     - Defect count is non-decreasing (`|iterN| >= |iterN-1|`) — loop is not shrinking.
+     If either fires, trip the circuit breaker regardless of iteration count.
+  3. **Failure-Type Routing** (gate defects with `Failure Type=GateViolation` or unclassified → Phase 5):
      - `StandardsViolation` / `ConcurrencyRisk` → route back to **Phase 5 (Implementation)** for rework.
-     - `SpecOmission` / `SecurityDefect` → route back to **Phase 4 (Research re-plan)** first, then return to Phase 5.
+     - `SpecOmission` / `SecurityDefect` → route back to **Phase 4 (Research re-plan)** first (re-plan MUST ingest the defect payload per Phase 4 Task 0), then return to Phase 5.
   4. Repeat Phase 5 and Phase 6 (honoring the routing above).
 - **If Circuit Breaker Trips (`ITERATION > 3`)**:
   1. Push failing branch for human triage: `git push origin "${BRANCH_NAME}"`.
@@ -277,30 +290,38 @@ All 14 deterministic gates (`make gates`) have PASSED. Your goal is to conduct a
      mkdir -p .agents/defect-archive/
      mv .agents/scratch/defects-{{TICKET_ID}}-iter*.md .agents/defect-archive/ 2>/dev/null || true
      ```
-  3. Perform a **SCOPED** workspace reset — never a workspace-wide clean:
+  3. Perform a **SCOPED** workspace reset — never a workspace-wide clean. Retries on transient git failures:
      ```bash
      # ⚠️ WARNING: `git clean -fd` run workspace-wide is FORBIDDEN — it destroys
      # unrelated untracked work across the repo. Only ever clean the gitignored
      # .agents/scratch/ directory, and only when quarantining this ticket.
      # (-x is required: scratch is gitignored, so plain -fd would be a no-op.)
-     git checkout main && git reset --hard origin/main
+     # Durable .agents/state/session-state.md is OUTSIDE scratch so it survives this clean.
+     for i in 1 2 3; do git checkout main && git reset --hard origin/main && break || sleep $((2**i)); done
      git clean -fdx .agents/scratch/
      ```
   4. Annotate ticket tracker: `[!] **SX-SD-YY:** (Blocked: Review gate circuit breaker tripped after 3 iterations)`.
   5. Advance to the next independent unblocked ticket in the queue.
 
 #### Loop Budgets & Observability
-- **Budget Awareness**: every defect-fix iteration burns real tokens and wall-clock time; track per-iteration cost against the session budget and trip the circuit breaker early when an iteration is unlikely to converge within budget.
-- **Decision Log**: after every loop hop (Discovery → Branch → Implement → Gate → Review → PR → Sync), append exactly one line to `.agents/scratch/session-state.md`: `<timestamp> | <TICKET_ID> | <phase> | <outcome>`.
+- **Budget Awareness (numeric)**: every defect-fix iteration burns real tokens and wall-clock time. Enforce concrete quotas — `MAX_ITERATIONS=3`, `TIMEOUT_PER_ITERATION=15m` (wall-clock), `TIMEOUT_GATES=5m` — and trip the circuit breaker early when an iteration is unlikely to converge within budget. Wrap long steps:
+  ```bash
+  timeout 300 make gates 2>&1 | tee .agents/scratch/gate-output-{{TICKET_ID}}.txt
+  # invoke_subagent phases SHOULD use an explicit timeout param (e.g. 10m per subagent call).
+  ```
+  Log per-iteration cost in the decision log (wall_ms, gate_status).
+- **Decision Log**: after every loop hop (Discovery → Branch → Implement → Gate → Review → PR → Sync), append exactly one line to the durable `.agents/state/session-state.md`: `<timestamp> | <TICKET_ID> | <phase> | <outcome> | wall_ms=<ms> gate=<PASS|FAIL>` (this file is OUTSIDE `.agents/scratch/` so quarantine `git clean -fdx .agents/scratch/` can never destroy it).
+- **Concurrency Guard**: if running multiple orchestrators, wrap session-state appends with `flock .agents/state/.lock` to avoid races on the same branch/tracker.
 
 ---
 
 ### Phase 7: PR & Publish (Idempotent CI/CD Publishing)
-Once `make gates` (14/14) and review report `PASS`:
+Once `make gates` Overall `PASS` (no FAIL, SKIPs allowed) and review report `PASS`:
 
-1. **Push Branch** (never use `--force`):
+1. **Push Branch** (never use `--force`, with retry for transient failures):
    ```bash
-   git push -u origin "${BRANCH_NAME}"
+   for i in 1 2 3; do git push -u origin "${BRANCH_NAME}" && break || sleep $((2**i)); done
+   git rev-parse --verify "refs/remotes/origin/${BRANCH_NAME}" >/dev/null 2>&1 || { echo "ERROR: push failed after retries" >&2; exit 1; }
    ```
 2. **Synthesize PR Description with Evidence**:
    - Copy `.github/PULL_REQUEST_TEMPLATE.md` to `.git/PR_DESCRIPTION.md`.
@@ -309,11 +330,11 @@ Once `make gates` (14/14) and review report `PASS`:
      tail -n 200 .agents/scratch/gate-output-{{TICKET_ID}}.txt >> .git/PR_DESCRIPTION.md
      ```
    - Populate all checklist items (`[x]`).
-3. **Open Pull Request (Idempotent)** — intent: find an open PR whose head branch is `${BRANCH_NAME}`. NOTE: `tea pulls list` has NO `--head` flag; use `--fields index,head` and filter locally:
+3. **Open Pull Request (Idempotent)** — intent: find an open PR whose head branch is `${BRANCH_NAME}`. NOTE: `tea pulls list` has NO `--head` flag; use `--fields index,head` and filter locally with an exact match (unanchored `grep` would collide on `S1-BE-1-foo` vs `S1-BE-10-foo`):
    ```bash
    resolve_pr_index() {
      tea pulls list --fields index,head --state open --output simple 2>/dev/null \
-       | grep "${BRANCH_NAME}" | awk '{print $1}' | head -1
+       | awk -v b="${BRANCH_NAME}" '$2==b {print $1; exit}'
    }
    EXISTING_PR=$(resolve_pr_index)
    if [ -n "${EXISTING_PR}" ]; then
@@ -377,9 +398,9 @@ Once `make gates` (14/14) and review report `PASS`:
    git commit -m "docs(tracker): [{{TICKET_ID}}] sync tracker and reconcile docs"
    git push origin "${BRANCH_NAME}"
    ```
-5. **Return to Base** (only now — the working tree is clean, so `checkout main` cannot strand or destroy doc edits):
+5. **Return to Base** (only now — the working tree is clean, so `checkout main` cannot strand or destroy doc edits, with retry):
    ```bash
-   git checkout main && git pull origin main
+   for i in 1 2 3; do git checkout main && git pull origin main && break || sleep $((2**i)); done
    ```
 6. Loop back to **Phase 1** to discover and execute the next unblocked SD-QA ticket.
 
@@ -388,13 +409,13 @@ Once `make gates` (14/14) and review report `PASS`:
 ## 🏁 Definition of Done for SD-QA Orchestration
 - [ ] Ticket is verified unblocked before starting.
 - [ ] User Grill session conducted and documented in `.agents/scratch/grill-<ticket>.md`.
-- [ ] TDD Red-Green-Refactor cycle executed and committed.
-- [ ] Fail-fast deterministic gatekeeper confirms 14/14 gates pass (`make gates`).
-- [ ] Adversarial two-axis semantic review reports `PASS`.
+- [ ] TDD Red-Green-Refactor cycle executed vertical tracer bullet (ONE test → ONE impl → commit per slice, never batch RED) and committed.
+- [ ] Fail-fast deterministic gatekeeper confirms Overall `PASS` (`make gates` with SKIPs allowed — `scope-drift` informational, never require `14/14` literal) and gate JSON translated via `parse-gate-defects.mjs` to typed defect payloads.
+- [ ] Adversarial two-axis semantic review reports `PASS` (Axis 1 semantic-only, no re-litigation of deterministic PASS; bounded diff; every defect has `Evidence` + executed `Reproduction`; schema-validated).
 - [ ] PR created idempotently via `tea` with machine evidence and team reviewers assigned.
 - [ ] Documentation, ADRs, and `docs/sprints/ticket-tracker.md` atomically updated and synced (docs committed & pushed on the feature branch before `checkout main`).
 - [ ] Ephemeral scratchpad files archived cleanly.
-- [ ] Session termination guard honored: `.agents/scratch/session-state.md` tracks attempted tickets + the per-hop decision log, and already-attempted tickets are skipped in Phase 1.
-- [ ] Cross-iteration defect convergence check performed: no recurring defect with the same `Location` + `Failure Type` across iterations.
-- [ ] Workspace cleanup was scoped (`git clean -fdx .agents/scratch/` only, no workspace-wide clean) and defect history was moved to `.agents/defect-archive/` BEFORE any cleanup.
+- [ ] Session termination guard honored: durable `.agents/state/session-state.md` (OUTSIDE `.agents/scratch/`) tracks attempted tickets + the per-hop decision log, and already-attempted tickets are skipped in Phase 1; decision log survives quarantine clean.
+- [ ] Cross-iteration defect convergence check performed: no recurring defect with the same `Location` ±5 lines + same `Failure Type`, and defect count non-increasing (trip if `|iterN| >= |iterN-1|`).
+- [ ] Workspace cleanup was scoped (`git clean -fdx .agents/scratch/` only, no workspace-wide clean, state file durable) and defect history was moved to `.agents/defect-archive/` BEFORE any cleanup.
 - [ ] PR publish errors handled: any `tea pulls create` / `tea pulls edit` failure wrote a structured defect payload and halted the ticket as blocked (never proceeded to Phase 8).
