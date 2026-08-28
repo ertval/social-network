@@ -400,6 +400,7 @@ This repository includes specialized configurations and tools designed to optimi
 ### ⚙️ Critical Skills Installation & Dependency Management
 
 **Agent Skills** for coding assistants (caveman, graphify, diagnose, review, tdd, etc.) are pre-installed under `.agents/skills/` and registered in `skills-lock.json`. Skills auto-activate when the agent detects a matching task. No manual install needed for existing skills.
+**Agent Skills** for coding assistants (graphify, diagnose, review, tdd, etc.) are pre-installed under `.agents/skills/` and registered in `skills-lock.json`. Skills auto-activate when the agent detects a matching task. No manual install needed for existing skills.
 
 To install new skills from a remote source (e.g. `mattpocock/skills`):
 
