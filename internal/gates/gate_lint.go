@@ -12,6 +12,12 @@ import (
 	"strings"
 )
 
+// DefaultMaxLines is the per-file line limit applied when LintGate.MaxLines is
+// unset. S6-SD-35: unified with the registered value in cmd/gates/main.go at
+// 500 (the gate's own default previously drifted at 300, which would have
+// failed live test files of 598/574/568 lines).
+const DefaultMaxLines = 500
+
 // LintGate runs linters.
 type LintGate struct {
 	MaxLines int
@@ -24,7 +30,7 @@ func (g *LintGate) Name() string { return "lint" }
 func (g *LintGate) Run() Result {
 	maxLines := g.MaxLines
 	if maxLines <= 0 {
-		maxLines = 300 // Default limit
+		maxLines = DefaultMaxLines
 	}
 
 	dirs := g.Dirs
@@ -56,9 +62,13 @@ func (g *LintGate) Run() Result {
 			errors = append(errors, fmt.Sprintf("golangci-lint error: %v (output: %q)", err, string(out)))
 		}
 	} else {
-		// Fallbacks: staticcheck and go vet use package paths (NewPkgs)
+		// Fallbacks: staticcheck and go vet run over the same dirs as the walk
+		// and golangci-lint above. S6-SD-35: they previously used the global
+		// NewPkgs and ignored custom g.Dirs; NewDirs maps 1:1 onto NewPkgs, so
+		// the default registration keeps identical package coverage.
+		pkgs := pkgPatterns(dirs)
 		if toolAvailable("staticcheck") {
-			args := append([]string{}, NewPkgs...)
+			args := append([]string{}, pkgs...)
 			// #nosec G204
 			cmd := ExecCommand("staticcheck", args...)
 			if out, err := cmd.CombinedOutput(); err != nil {
@@ -66,7 +76,7 @@ func (g *LintGate) Run() Result {
 			}
 		}
 
-		args := append([]string{"vet"}, NewPkgs...)
+		args := append([]string{"vet"}, pkgs...)
 		// #nosec G204
 		cmd := ExecCommand("go", args...)
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -103,6 +113,11 @@ func (g *LintGate) Run() Result {
 	}
 }
 
+// checkLineLimits walks dirs and flags .go files over maxLines.
+// S6-SD-35 pin: band semantics kept — files over 120% of maxLines FAIL, files
+// between 110% and 120% only WARN. Tightening the 110% band to FAIL (as the
+// audit suggested) was rejected: it would fail the oversized pinned test files.
+// TODO(S6-SD-35): split oversized test files (598/574/568 lines sit between 550 WARN and 600 FAIL)
 func (g *LintGate) checkLineLimits(maxLines int, dirs []string) ([]string, []string, error) {
 	var warnings []string
 	var failFiles []string
@@ -130,6 +145,22 @@ func (g *LintGate) checkLineLimits(maxLines int, dirs []string) ([]string, []str
 		}
 	}
 	return failFiles, warnings, nil
+}
+
+// pkgPatterns converts target dirs into package patterns for the staticcheck /
+// go vet fallbacks. Relative dirs get a "./" prefix (filesystem-relative,
+// module-agnostic, mirroring the dirs golangci-lint receives); absolute dirs
+// are passed through as-is.
+func pkgPatterns(dirs []string) []string {
+	pkgs := make([]string, 0, len(dirs))
+	for _, dir := range dirs {
+		pattern := filepath.Join(dir, "...")
+		if !filepath.IsAbs(pattern) {
+			pattern = "./" + pattern
+		}
+		pkgs = append(pkgs, pattern)
+	}
+	return pkgs
 }
 
 func countLines(path string) (int, error) {

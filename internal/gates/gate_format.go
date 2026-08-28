@@ -10,6 +10,11 @@ import (
 	"strings"
 )
 
+// maxFormatOutputChars caps the tool output embedded in a FAIL message.
+// Format tools print one offending file per line, so the tail of the output
+// carries the file names that need to be surfaced.
+const maxFormatOutputChars = 500
+
 // FormatGate checks Go code formatting.
 type FormatGate struct{}
 
@@ -19,37 +24,37 @@ func (g *FormatGate) Run() Result {
 	what := "Go source code files formatting conventions (using gofumpt and goimports)"
 	why := "to enforce a consistent codebase layout, structure, and import sorting styling rules"
 
-	var errors []string
-	var runDetails []string
-
-	// Determine check tool (gofumpt or fallback to gofmt)
-	tool := "gofumpt"
-	failMsg := "gofumpt found unformatted files"
-	detail := "gofumpt"
-	if !toolAvailable("gofumpt") {
-		tool = "gofmt"
-		failMsg = "gofmt found unformatted files"
-		detail = "gofmt (fallback)"
+	// S6-SD-35 audit policy: a missing tool FAILS the gate. The previous
+	// gofmt fallback silently downgraded the check, and goimports was skipped
+	// outright whenever the tools were absent from PATH (e.g. bare environments
+	// where Go dev tools live in $(go env GOPATH)/bin), turning a gap into a
+	// false PASS. No fallback: missing tool => FAIL.
+	for _, tool := range []string{"gofumpt", "goimports"} {
+		if !toolAvailable(tool) {
+			return Result{
+				Gate:   g.Name(),
+				Status: "FAIL",
+				Message: fmt.Sprintf("checked: %s | why: %s | status: FAIL - format tool not found: %s | debug: run 'make tools' and ensure '$(go env GOPATH)/bin' is on PATH",
+					what, why, tool),
+			}
+		}
 	}
 
+	var errors []string
+	runDetails := []string{"gofumpt", "goimports"}
+
 	args := append([]string{"-l"}, NewDirs...)
-	if msg, err := runFormatTool(tool, args, failMsg); err != nil {
+	if msg, err := runFormatTool("gofumpt", args, "gofumpt found unformatted files"); err != nil {
 		errors = append(errors, err.Error()+".")
 	} else if msg != "" {
 		errors = append(errors, msg)
 	}
-	runDetails = append(runDetails, detail)
 
-	// Check goimports formatting
-	if toolAvailable("goimports") {
-		argsImports := append([]string{"-l", "-local", "social-network"}, NewDirs...)
-		failMsgImports := "goimports found import issues"
-		if msg, err := runFormatTool("goimports", argsImports, failMsgImports); err != nil {
-			errors = append(errors, err.Error()+".")
-		} else if msg != "" {
-			errors = append(errors, msg)
-		}
-		runDetails = append(runDetails, "goimports")
+	argsImports := append([]string{"-l", "-local", "social-network"}, NewDirs...)
+	if msg, err := runFormatTool("goimports", argsImports, "goimports found import issues"); err != nil {
+		errors = append(errors, err.Error()+".")
+	} else if msg != "" {
+		errors = append(errors, msg)
 	}
 
 	if len(errors) > 0 {
@@ -74,8 +79,19 @@ func runFormatTool(name string, args []string, failMsg string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s error: %w (output: %q)", name, err, string(out))
 	}
-	if len(strings.TrimSpace(string(out))) > 0 {
-		return failMsg, nil
+	if trimmed := strings.TrimSpace(string(out)); trimmed != "" {
+		// S6-SD-35: surface the offending files instead of discarding the
+		// violation list (tail of the output holds the file names).
+		return fmt.Sprintf("%s: %s", failMsg, truncateTail(trimmed, maxFormatOutputChars)), nil
 	}
 	return "", nil
+}
+
+// truncateTail keeps at most max trailing characters of s, prefixing the cut
+// with an ellipsis so it is clear the list was truncated.
+func truncateTail(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return "..." + s[len(s)-max:]
 }

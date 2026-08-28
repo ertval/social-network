@@ -182,56 +182,30 @@ linters:
       - linters:
             - govet
         text: 'fieldalignment:'
-      - linters:
-            - errcheck
-        path: internal/infra/storage/sqlite/chats/chatRepo\.go
-        text: 'tx\.Rollback'
-      - linters:
-            - errcheck
-        path: internal/infra/ws/client\.go
-      - linters:
-            - errcheck
-        path: internal/app/topics/commands/
+      # S6-SD-35: pruned per-file excludes for internal/infra/... and
+      # internal/app/... (directories no longer exist in the tree).
       - linters:
             - staticcheck
         path: internal/pkg/helpers/body_request\.go
-      - linters:
-            - govet
-        path: internal/infra/storage/sqlite/users/userRepo\.go
-        text: 'shadow:'
-      - linters:
-            - revive
-        path: internal/domain/chat/chat_read\.go
-        text: 'exported'
-      - linters:
-            - revive
-        path: internal/infra/ws/router\.go
-        text: 'exported'
-      - linters:
-            - revive
-        path: internal/infra/http/ws/handler\.go
-        text: 'unused-parameter'
+      # S6-SD-35: pruned per-file excludes for internal/domain/... and
+      # internal/infra/... (directories no longer exist in the tree).
       - linters:
             - dupl
         path: internal/follow/transport/
+    # S6-SD-35: pruned stale paths excludes for internal/app/, internal/domain/,
+    # internal/infra/ and frontend/ (none exist); internal/pkg/ is live.
     paths:
-      - internal/app/
-      - internal/domain/
-      - internal/infra/
       - internal/pkg/
-      - frontend/
 
 formatters:
   enable: []
 
   exclusions:
     generated: lax
+    # S6-SD-35: pruned stale paths excludes for internal/app/, internal/domain/,
+    # internal/infra/ and frontend/ (none exist); internal/pkg/ is live.
     paths:
-      - internal/app/
-      - internal/domain/
-      - internal/infra/
       - internal/pkg/
-      - frontend/
   settings:
     gci:
         sections:
