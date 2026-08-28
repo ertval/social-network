@@ -248,6 +248,9 @@ func printSummary(report gates.Report) {
 
 	if report.Overall == "PASS" {
 		fmt.Printf("  %s %s %s\n", dim("┃"), green(iconFor("PASS")), green(bold("All gates passed")))
+	} else if fail == 0 {
+		// SKIP-only runs (informational / not-applicable gates) are not failures.
+		fmt.Printf("  %s %s %s\n", dim("┃"), yellow(iconFor("SKIP")), yellow(bold("No gate failures (skips are informational)")))
 	} else {
 		fmt.Printf("  %s %s %s\n", dim("┃"), red(iconFor("FAIL")), red(bold("Some gates failed — review above")))
 	}
@@ -296,7 +299,8 @@ func plainSummary(report gates.Report) string {
 	var b strings.Builder
 	b.WriteString("\n  ------------------------------------------------\n")
 	fmt.Fprintf(&b, "  Results: %d passed, %d failed, %d skipped (%d total)\n", pass, fail, skip, total)
-	if report.Overall == "PASS" {
+	if fail == 0 {
+		// SKIP-only runs (informational / not-applicable gates) are not failures.
 		b.WriteString("  All gates passed\n")
 	} else {
 		b.WriteString("  Some gates failed - see above\n")
