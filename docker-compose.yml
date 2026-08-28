@@ -24,7 +24,7 @@ services:
       DB_PATH: db/data/forum.db
       DB_MIGRATE_ON_START: "true"
       DB_SEED_ON_START: "true"
-      DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL"
+      DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"
       
       # Session Configuration
       SESSION_SECURE_COOKIE: "true"
@@ -61,7 +61,7 @@ services:
       - forum-uploads:/app/uploads
     
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -128,7 +128,7 @@ services:
     volumes:
       - notifications-db:/app/db/data
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/api/v1/notifications/unread-count"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3

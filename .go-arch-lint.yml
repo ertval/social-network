@@ -15,6 +15,7 @@ components:
   event_slice:        { in: event/** }
   chat_slice:         { in: chat/** }
   oauth_slice:        { in: oauth/** }
+  notification_slice: { in: notification/** }
 
   # Cross-cutting
   core:       { in: core/** }
@@ -24,15 +25,16 @@ components:
   gates:      { in: gates/** }
 
 deps:
-  # D6 dependency DAG
-  user_slice:         { mayDependOn: [user_slice, core, platform, pkg, follow_slice, topic_slice, comment_slice] }
-  follow_slice:       { mayDependOn: [follow_slice, user_slice, core, platform, pkg] }
-  topic_slice:        { mayDependOn: [topic_slice, user_slice, core, platform, pkg] }
-  comment_slice:      { mayDependOn: [comment_slice, user_slice, topic_slice, core, platform, pkg] }
-  group_slice:        { mayDependOn: [group_slice, user_slice, core, platform, pkg] }
-  event_slice:        { mayDependOn: [event_slice, user_slice, group_slice, core, platform, pkg] }
-  chat_slice:         { mayDependOn: [chat_slice, user_slice, core, platform, pkg] }
-  oauth_slice:        { mayDependOn: [oauth_slice, core, platform, pkg], anyVendorDeps: true }
+  # D6 dependency DAG — leaf → higher (user is leaf)
+  user_slice:         { mayDependOn: [user_slice, core, platform, pkg, config, gates] }
+  follow_slice:       { mayDependOn: [follow_slice, user_slice, core, platform, pkg, config, gates] }
+  topic_slice:        { mayDependOn: [topic_slice, user_slice, core, platform, pkg, config, gates] }
+  comment_slice:      { mayDependOn: [comment_slice, user_slice, topic_slice, core, platform, pkg, config, gates] }
+  group_slice:        { mayDependOn: [group_slice, user_slice, core, platform, pkg, config, gates] }
+  event_slice:        { mayDependOn: [event_slice, user_slice, group_slice, core, platform, pkg, config, gates] }
+  chat_slice:         { mayDependOn: [chat_slice, user_slice, core, platform, pkg, config, gates] }
+  oauth_slice:        { mayDependOn: [oauth_slice, user_slice, core, platform, pkg, config, gates], anyVendorDeps: true }
+  notification_slice: { mayDependOn: [notification_slice, user_slice, platform, pkg, config, gates], anyVendorDeps: true }
 
   # Shared layers
   core:       { anyProjectDeps: true, anyVendorDeps: true }

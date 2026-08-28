@@ -25,16 +25,16 @@
 ## System Overview
 
 ```
-                       +-------------------+
-                       |      Browser      |
-                       |   (Next.js App)   |
-                       |    Port 3000      |
-                       +---------+---------+
-                                 | (HTTP / WebSocket)
-                                 v
-                       +-------------------+
-                       |    Go Backend     |
-                       |    Port 8080      |
+                        +-------------------+
+                        |      Browser      |
+                        |   (Next.js App)   |
+                        |    Port 3001      |
+                        +---------+---------+
+                                  | (HTTP / WebSocket)
+                                  v
+                        +-------------------+
+                        |    Go Backend     |
+                        |    Port 8080      |
                        +---------+---------+
                           /      |      \
                          v       v       v
@@ -46,7 +46,7 @@
 
 ### Components
 
-**Frontend (Next.js)** — Serves the client-side UI on port 3000. Uses the App Router for server-side and client-side rendering. Communicates with the backend via HTTP REST for CRUD operations and WebSocket for real-time chat and notifications. Built with **shadcn/ui components + ESLint + Prettier for linting/formatting**.
+**Frontend (Next.js)** — Serves the client-side UI on port 3001. Uses the App Router for server-side and client-side rendering. Communicates with the backend via HTTP REST for CRUD operations and WebSocket for real-time chat and notifications. Built with **shadcn/ui components + ESLint + Prettier for linting/formatting**.
 
 **Backend (Go)** — HTTP server on port 8080. Entry point for all API requests. Organized as **vertical feature slices** under `internal/<feature>/`, each encapsulating domain entities, CQRS commands/queries, HTTP transport handlers, and a SQLite store implementation. Cross-cutting concerns (auth, sessions, WebSocket hub, middleware) live in `internal/core/`. Platform abstractions (database factory, event bus, cache) live in `internal/platform/`.
 
@@ -782,7 +782,7 @@ services:
 
   frontend:
     build: ./frontend
-    ports: ["3000:3000"]
+    ports: ["3001:3001"]
     environment:
       NEXT_PUBLIC_API_URL: http://backend:8080
 ```

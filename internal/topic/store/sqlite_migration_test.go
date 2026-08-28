@@ -20,6 +20,8 @@ func setupTopicMigrationDB(t *testing.T) *sql.DB {
 	}
 
 	_, err = db.ExecContext(context.Background(), `
+		PRAGMA foreign_keys = ON;
+
 		CREATE TABLE IF NOT EXISTS users (
 			id TEXT PRIMARY KEY,
 			email TEXT UNIQUE NOT NULL,
@@ -306,6 +308,23 @@ func TestTopicMigration_GetTopicByID_Visibility(t *testing.T) {
 	if _, err := s.GetTopicByID(ctx, privTop.ID, strPtr("other-1")); !errors.Is(err, topic.ErrTopicNotFound) {
 		t.Errorf("other-1 should get ErrTopicNotFound on private topic, got %v", err)
 	}
+
+	// 4. Private topic with is_private author — unfollow revokes access (visibilityGuard f2 check)
+	// Make author private
+	if _, err := db.ExecContext(ctx, `UPDATE users SET is_private=1 WHERE id='author-1'`); err != nil {
+		t.Fatalf("set author private: %v", err)
+	}
+	// Still visible to follower-1 who follows author
+	if _, err := s.GetTopicByID(ctx, privTop.ID, strPtr("follower-1")); err != nil {
+		t.Errorf("allowed follower should still view private topic when author is_private=1 and following: %v", err)
+	}
+	// Remove follow relationship — allowed user but not follower should be denied
+	if _, err := db.ExecContext(ctx, `DELETE FROM follows WHERE follower_id='follower-1' AND followee_id='author-1'`); err != nil {
+		t.Fatalf("delete follow: %v", err)
+	}
+	if _, err := s.GetTopicByID(ctx, privTop.ID, strPtr("follower-1")); !errors.Is(err, topic.ErrTopicNotFound) {
+		t.Errorf("allowed user unfollowed author (is_private=1) should get ErrTopicNotFound, got %v", err)
+	}
 }
 
 func TestTopicMigration_GetImagePathFromTopicID(t *testing.T) {
@@ -331,6 +350,14 @@ func TestTopicMigration_GetImagePathFromTopicID(t *testing.T) {
 	}
 	if img != "/images/pic.png" {
 		t.Errorf("image path = %q, want /images/pic.png", img)
+	}
+	// Not-found topic
+	if _, err := s.GetImagePathFromTopicID(ctx, 99999, "author-1"); !errors.Is(err, topic.ErrTopicNotFound) {
+		t.Errorf("GetImagePathFromTopicID(nonexistent) error = %v, want ErrTopicNotFound", err)
+	}
+	// Wrong owner
+	if _, err := s.GetImagePathFromTopicID(ctx, top.ID, "other-1"); !errors.Is(err, topic.ErrTopicNotFound) {
+		t.Errorf("GetImagePathFromTopicID(wrong owner) error = %v, want ErrTopicNotFound", err)
 	}
 }
 

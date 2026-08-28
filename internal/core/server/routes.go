@@ -8,6 +8,8 @@ const api = "/api/v1"
 
 func RegisterRoutes(s *Server) {
 	s.mux.HandleFunc(api+"/health", healthHandler)
+	s.mux.HandleFunc("/healthz", healthHandler)
+	s.mux.HandleFunc("/readyz", readyHandler)
 
 	s.mux.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
 
@@ -141,4 +143,10 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"status":"ok"}`))
+}
+
+func readyHandler(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(`{"status":"ready"}`))
 }

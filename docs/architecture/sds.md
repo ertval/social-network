@@ -593,7 +593,18 @@ Real-time interactions are controlled by a WebSocket Hub located in `internal/co
    - `pingPeriod`: Send pings to peer with this period (e.g., 54 seconds). Must be less than `pongWait`.
    - Max message size: Limit incoming payload size (e.g., 512 KB) to prevent OOM exploits.
 
-### 4.2 Messaging Contract
+### 4.2 Follow-Gated Messaging (Per-Message Authorization)
+
+WebSocket handshake validates **auth + origin only** (`internal/core/server/ws.go:44` — `GetUserIDFromContext` 401, `CheckOrigin` against `ALLOWED_ORIGINS`). Follow connectivity is **not** checked at handshake; it is enforced **per message** via `internal/chat/commands/message_gate.go:33` (`AreConnected` both directions + `IsPrivate`):
+
+- `internal/chat/chat.go:72` defines narrow `FollowChecker`/`UserPrivacyChecker` interfaces
+- `internal/bootstrap/realtime_init.go:33` wires `FollowAdapter{AreConnectedFn: followStore.AreConnected}` and `PrivacyAdapter{IsPrivateFn: userStore.IsPrivate}` into `NewMessageGate`
+- `internal/chat/commands/send_private_msg.go:32` and `internal/chat/transport/ws.go:202` (`typingGate.Validate`) enforce the gate
+- `internal/group/transport/ws.go` intentionally skips `FollowChecker` — group chat is membership-gated, not follow-gated
+
+Group WS divergence is correct: `group/commands/send_group_message.go` checks `groupStore.IsMember`, not `FollowChecker`.
+
+### 4.3 Messaging Contract
 
 Messages are framed in JSON format:
 

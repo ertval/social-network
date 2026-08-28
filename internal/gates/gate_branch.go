@@ -19,7 +19,7 @@ func (g *BranchGate) Name() string { return "branch" }
 
 var (
 	branchPattern     = regexp.MustCompile(`^(epapamic|ekaramet|dkotsi|geoikonomou|smichail)/[A-Za-z0-9-]+-[A-Za-z0-9-]+$`)
-	commitPattern     = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert|delete)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates|notification|notifications|settings|audit|skills|grill-me|lint|tracker)\))?!?:`)
+	commitPattern     = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert|delete)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates|notification|notifications|settings|audit|skills|grill-me|lint|tracker|ticket-tracker)\))?!?:`)
 	historicalPattern = regexp.MustCompile(`^(?i:add|refactor|remove|update|delete|initial)\s+[A-Za-z0-9]`)
 )
 

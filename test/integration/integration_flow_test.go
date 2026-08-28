@@ -22,6 +22,7 @@ import (
 	coreserver "social-network/internal/core/server"
 	"social-network/internal/pkg/path"
 	"social-network/internal/platform/database"
+	"social-network/internal/platform/eventbus"
 )
 
 // Valid 1x1 PNG bytes for avatar and topic/comment media uploads.
@@ -89,7 +90,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 		t.Fatalf("migrations: %v", err)
 	}
 
-	app := bootstrap.Bootstrap(db, cfg)
+	app := bootstrap.Bootstrap(db, cfg, bootstrap.WithEventBus(eventbus.NewInMemoryBroker()))
 
 	srv := coreserver.New(
 		cfg,

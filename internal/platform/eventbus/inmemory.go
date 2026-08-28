@@ -33,7 +33,7 @@ func (b *InMemoryBroker) InitTopology(_ context.Context) error {
 	return nil
 }
 
-func (b *InMemoryBroker) Publish(_, routingKey string, body []byte) error {
+func (b *InMemoryBroker) Publish(exchange, routingKey string, body []byte) error {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
@@ -42,12 +42,17 @@ func (b *InMemoryBroker) Publish(_, routingKey string, body []byte) error {
 		routingKey: routingKey,
 	}
 
+	// Broadcast to all queues — intentional for hermetic tests where routing
+	// topology (gobroker_schema.json) is not enforced. exchange/routingKey are
+	// preserved on the message for consumer filtering.
+	_ = exchange
 	for _, chs := range b.subscribers {
 		for _, ch := range chs {
 			select {
 			case ch <- msg:
 			default:
-				// Channel buffer full; drop to avoid blocking publishers
+				// Channel buffer 100 full; drop to avoid blocking publishers.
+				// In tests this indicates consumer lag — increase buffer or add consumer.
 			}
 		}
 	}

@@ -153,6 +153,10 @@ func TestCommentMigration_CreateComment_SuccessAndNullImage(t *testing.T) {
 	if got2.ImagePath != "" {
 		t.Errorf("ImagePath = %q, want empty string", got2.ImagePath)
 	}
+	// Not-found plain GetCommentByID
+	if _, err := s.GetCommentByID(ctx, 99999); !errors.Is(err, comment.ErrCommentNotFound) {
+		t.Errorf("GetCommentByID(nonexistent) error = %v, want ErrCommentNotFound", err)
+	}
 }
 
 func TestCommentMigration_UpdateComment_SuccessAndNotFound(t *testing.T) {

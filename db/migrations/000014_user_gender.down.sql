@@ -1,3 +1,3 @@
 -- 000014_user_gender.down.sql
-
-ALTER TABLE users DROP COLUMN gender;
+-- No-op: baseline already contains gender - DROP would be destructive for fresh DBs
+SELECT 1;

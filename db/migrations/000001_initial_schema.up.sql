@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     date_of_birth DATE,
     about_me TEXT,
     is_private BOOLEAN NOT NULL DEFAULT 0,
+    gender TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP
 );

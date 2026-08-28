@@ -21,6 +21,8 @@ func setupUserMigrationDB(t *testing.T) *sql.DB {
 	}
 
 	_, err = db.ExecContext(context.Background(), `
+		PRAGMA foreign_keys = ON;
+
 		CREATE TABLE IF NOT EXISTS users (
 			id TEXT PRIMARY KEY,
 			email TEXT UNIQUE NOT NULL,
