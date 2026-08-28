@@ -404,5 +404,6 @@ For step-by-step ticket instructions, see individual sprint files:
 - [ ] **S6-SD-32:** Accessibility (a11y) Audit
 - [ ] **S6-SD-33:** Frontend Performance Audits
 - [ ] **S6-SD-34:** E2E Audit.md Playwright Suite (Gap Fix)
+- [ ] **S6-SD-35:** Review Gates Strict Audit Remediation
 
 ---

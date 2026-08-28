@@ -226,6 +226,20 @@
 
 ---
 
+### S6-SD-35: Review Gates Strict Audit Remediation
+* **Priority:** P1
+* **Type:** Testing/Verification
+* **Assignee:** SD-QA
+* **Story Points:** 8
+* **Description:** Remediate the findings of the strict adversarial audit of `make gates` (`docs/reviews/review-gates-strict-audit-2026-08-28.md`). Harden the 14 verification gates so they fail safe instead of silently passing: coverage fail-safe + absolute floor, scope-drift demoted to INFO, security gate rewrite (SQL concat, CheckOrigin recursion, cross-file bcrypt, missing SDS checks), boundaries/DAG parity between primary tools and AST fallbacks, strict branch/ticket regex, stack runtime checks, TDD per-file mapping, layout allowlist, migrations strictness, format/lint tool-missing → FAIL, go-test/frontend diagnostics, and harness hygiene (Makefile `go build` + PATH, doc sync). Non-compliances that require substantial work are pinned to current reality with `TODO(S6-SD-35)` markers.
+* **Detailed Steps:**
+  1. Independently re-verify the audit findings against this branch (gate files drifted since the audit commit) and record verdicts.
+  2. Apply tickets G-00…G-13 from the audit report §5 as amended by the re-verification, one conventional commit per ticket.
+  3. Re-run adversarial probes from report §6 — all bypasses must flip PASS → FAIL.
+* **Verification:** `PATH=$(go env GOPATH)/bin:$PATH make gates` reports all gates green; `go test ./internal/gates/ ./cmd/gates/ -count=1` passes; adversarial injection probes fail the relevant gates.
+
+---
+
 ## DevOps Tickets
 
 ### S6-SD-26: Production Docker Setup
