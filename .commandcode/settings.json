@@ -7,7 +7,9 @@
       "Shell(sed -n '70,110p' docker-compose.yml; echo ===; ls frontend-next/Dockerfile* 2>/dev/null; ls Dockerfile.frontend 2>/dev/null; echo ===; cat internal/event/commands/rsvp.go | grep -n 'Publish\\|bus' | head)",
       "Shell(grep:*)",
       "Shell(cp:*)",
-      "Shell(env | grep -E \"NODE_ENV|BUN\" 2>&1; echo \"---\"; cat .env 2>/dev/null | grep -E \"NODE_ENV|BUN\" 2>&1 | head -5)"
+      "Shell(env | grep -E \"NODE_ENV|BUN\" 2>&1; echo \"---\"; cat .env 2>/dev/null | grep -E \"NODE_ENV|BUN\" 2>&1 | head -5)",
+      "Shell(git:*)",
+      "Shell(git add docs/sprints/ticket-tracker.md docs/sprints/sprint-6.md && git commit -F - <<'EOF' docs(sprint): add S6-SD-35 review gates strict audit remediation ticket Co-authored-by: CommandCodeBot <noreply@commandcode.ai> EOF git push -u origin ekaramet/S6-SD-35-gates-strict-audit-remediation)"
     ],
     "deny": [],
     "defaultMode": "default"
