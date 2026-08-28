@@ -10,12 +10,20 @@ import (
 	"strings"
 )
 
-// FindBaseBranch resolves the correct base branch for comparison.
-// Tries local main first, falls back to origin/main for CI/Gitea environments.
+// FindBaseBranch resolves the correct base commit for comparison.
+// Prefers the merge-base of main and HEAD — the actual fork point — over the
+// moving main tip, which silently absorbs commits pushed by others and makes
+// the diff baseline stale. Falls back to origin/main for CI/Gitea
+// environments without a local main branch; a missing fallback is surfaced by
+// callers through the error of the git command that consumes the base
+// (e.g. GitLog in BranchGate).
 func FindBaseBranch() string {
 	cmd := ExecCommand("git", "merge-base", "main", "HEAD")
-	if err := cmd.Run(); err == nil {
-		return "main"
+	out, err := cmd.Output()
+	if err == nil {
+		if base := strings.TrimSpace(string(out)); base != "" {
+			return base
+		}
 	}
 	return "origin/main"
 }
@@ -36,6 +44,12 @@ func GitLog(base string) ([]string, error) {
 }
 
 // GitBranch returns the current branch name.
+//
+// NOTE: on a detached HEAD git prints the literal string "HEAD" (not an
+// error), so this helper cannot distinguish a detached checkout from a real
+// branch. Gates that must validate the branch name use GitSymbolicRefBranch
+// instead; this helper is kept as-is for callers that only need the early
+// "on main or detached HEAD" behavior.
 func GitBranch() string {
 	cmd := ExecCommand("git", "rev-parse", "--abbrev-ref", "HEAD")
 	out, err := cmd.Output()
@@ -43,6 +57,19 @@ func GitBranch() string {
 		return "unknown"
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// GitSymbolicRefBranch returns the current branch name via git symbolic-ref.
+// Unlike GitBranch (rev-parse --abbrev-ref), it returns a non-nil error on a
+// detached HEAD instead of the literal string "HEAD", so callers can detect a
+// detached checkout and avoid silently skipping branch validation.
+func GitSymbolicRefBranch() (string, error) {
+	cmd := ExecCommand("git", "symbolic-ref", "--short", "HEAD")
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 // GitRepoRoot returns the absolute path to the root of the git repository.
