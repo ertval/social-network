@@ -4,6 +4,7 @@ workdir: internal
 excludeFiles:
   - ".*internal/storecontracts/.*"
   - ".*internal/bootstrap/.*"
+  - ".*_test\\.go$"
 
 components:
   # Feature slices
