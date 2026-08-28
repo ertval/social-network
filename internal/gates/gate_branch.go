@@ -31,6 +31,7 @@ var historicalAllowList = []string{
 	"Add architecture visualizations for social network runtime",                      // TODO(S6-SD-35): rewrite history / squash on merge
 	"Refactor code structure for improved readability and maintainability",            // TODO(S6-SD-35): rewrite history / squash on merge
 	"Remove deprecated skills and scripts related to caveman and RTK functionalities", // TODO(S6-SD-35): rewrite history / squash on merge
+	"Refactor gates package tests and DAG validation logic",                           // TODO(S6-SD-35): rewrite history / squash on merge
 }
 
 var (

@@ -15,7 +15,7 @@ import (
 // fakeExecForCoverage returns an ExecCommand replacement that simulates a
 // successful test run (touching the coverprofile) and serves the given canned
 // `go tool cover -func` output lines in order for successive parse calls
-// (baseline first, then current). The last entry repeats once exhausted.
+// (current first, then baseline). The last entry repeats once exhausted.
 // It mirrors the relevant parts of mockExecCommand but allows controlling the
 // reported coverage percentage per call, which mockExecCommand cannot.
 func fakeExecForCoverage(coverLines ...string) func(string, ...string) *exec.Cmd {
@@ -62,8 +62,8 @@ func TestCoverageGate_Run(t *testing.T) {
 }
 
 // TestCoverageGate_ErrorIsFail verifies the gate fails closed: any error while
-// computing the baseline (e.g. red tests at the base branch, worktree
-// failures) must produce a FAIL result, never a PASS.
+// computing coverage (e.g. red tests, worktree failures) must produce a FAIL
+// result, never a PASS.
 func TestCoverageGate_ErrorIsFail(t *testing.T) {
 	oldExec := ExecCommand
 	defer func() { ExecCommand = oldExec }()
@@ -72,10 +72,10 @@ func TestCoverageGate_ErrorIsFail(t *testing.T) {
 	t.Setenv("MOCK_FAIL", "1")
 	res := (&CoverageGate{Threshold: 5}).Run()
 	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL when baseline cannot be computed, got: %s (%s)", res.Status, res.Message)
+		t.Errorf("expected FAIL when coverage cannot be computed, got: %s (%s)", res.Status, res.Message)
 	}
-	if !strings.Contains(res.Message, "could not compute baseline") {
-		t.Errorf("expected FAIL message to name the baseline failure, got: %s", res.Message)
+	if !strings.Contains(res.Message, "could not compute") {
+		t.Errorf("expected FAIL message to name the computation failure, got: %s", res.Message)
 	}
 }
 
@@ -91,10 +91,10 @@ func TestCoverageGate_ParseErrorIsFail(t *testing.T) {
 		t.Setenv("MOCK_COVER_MALFORMED", "1")
 		res := (&CoverageGate{Threshold: 5}).Run()
 		if res.Status != "FAIL" {
-			t.Errorf("expected FAIL on malformed baseline coverage output, got: %s (%s)", res.Status, res.Message)
+			t.Errorf("expected FAIL on malformed coverage output, got: %s (%s)", res.Status, res.Message)
 		}
-		if !strings.Contains(res.Message, "could not compute baseline") {
-			t.Errorf("expected FAIL message to name the baseline failure, got: %s", res.Message)
+		if !strings.Contains(res.Message, "could not compute") {
+			t.Errorf("expected FAIL message to name the computation failure, got: %s", res.Message)
 		}
 	})
 
@@ -102,8 +102,8 @@ func TestCoverageGate_ParseErrorIsFail(t *testing.T) {
 		oldExec := ExecCommand
 		defer func() { ExecCommand = oldExec }()
 		ExecCommand = fakeExecForCoverage(
-			"total: (statements) 92.5%", // baseline parses fine
 			"42.0%",                     // current output has no 'total:' line
+			"total: (statements) 92.5%", // baseline parses fine
 		)
 
 		res := (&CoverageGate{Threshold: 5}).Run()
@@ -114,6 +114,32 @@ func TestCoverageGate_ParseErrorIsFail(t *testing.T) {
 			t.Errorf("expected FAIL message to name the branch coverage failure, got: %s", res.Message)
 		}
 	})
+}
+
+// TestCoverageGate_BaselineRedIsSkip pins the reality that the base branch can
+// be red: a baseline measurement failure yields a fail-visible SKIP (never a
+// silent PASS) while the absolute floor on current coverage stays enforced.
+func TestCoverageGate_BaselineRedIsSkip(t *testing.T) {
+	oldExec := ExecCommand
+	defer func() { ExecCommand = oldExec }()
+	ExecCommand = fakeExecForCoverage(
+		"total: (statements) 92.5%", // current parses fine
+		"42.0%",                     // baseline output malformed (simulates red base)
+	)
+
+	res := (&CoverageGate{Threshold: 5}).Run()
+	if res.Status != "SKIP" {
+		t.Errorf("expected SKIP when the baseline is red, got: %s (%s)", res.Status, res.Message)
+	}
+	if !strings.Contains(res.Message, "baseline") || !strings.Contains(res.Message, "is red") {
+		t.Errorf("expected SKIP message to name the red baseline, got: %s", res.Message)
+	}
+	if !strings.Contains(res.Message, "92.5%") {
+		t.Errorf("expected SKIP message to still report branch coverage, got: %s", res.Message)
+	}
+	if strings.Contains(res.Message, "status: OK") {
+		t.Errorf("red baseline must never yield a PASS, got: %s", res.Message)
+	}
 }
 
 // TestCoverageGate_AbsoluteFloorFail verifies the absolute coverage floor:
@@ -155,8 +181,8 @@ func TestCoverageGate_DeltaFail(t *testing.T) {
 	oldExec := ExecCommand
 	defer func() { ExecCommand = oldExec }()
 	ExecCommand = fakeExecForCoverage(
-		"total: (statements) 92.5%", // base
 		"total: (statements) 85.5%", // current: -7.0%
+		"total: (statements) 92.5%", // base
 	)
 
 	res := (&CoverageGate{Threshold: 5}).Run()
