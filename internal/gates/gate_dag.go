@@ -109,7 +109,6 @@ func (g *DAGGate) Run() Result {
 	return g.runFallback(what, why)
 }
 
-//nolint:gocognit // sequential collection of independent violation classes
 func (g *DAGGate) runFallback(what, why string) Result {
 	dir := g.InternalDir
 	if dir == "" {
@@ -307,14 +306,4 @@ func scanInternalImports(dir, feature string) (deps, svcImports []string, err er
 	}
 	//nolint:nilerr
 	return deps, svcImports, nil
-}
-
-// getFeatureDeps returns the internal directories (feature slices) that this
-// feature imports, honouring the dir parameter when building the go list
-// pattern. The DAG gate fallback uses scanInternalImports, which additionally
-// surfaces services/ module imports; this wrapper remains for callers that
-// only need the slice-level dependency edges.
-func getFeatureDeps(dir, feature string) ([]string, error) {
-	deps, _, err := scanInternalImports(dir, feature)
-	return deps, err
 }
