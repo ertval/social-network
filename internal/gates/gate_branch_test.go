@@ -39,6 +39,16 @@ func TestBranchGate_Run(t *testing.T) {
 		}
 	})
 
+	t.Run("taste scope commit", func(t *testing.T) {
+		t.Setenv("MOCK_SYM_BRANCH", "ekaramet/S6-SD-35-gates-strict-audit-remediation")
+		t.Setenv("MOCK_LOG_SUBJECTS", "fix(taste): enhance multi-agent environment handling and validation processes in taste profile")
+		g := &BranchGate{}
+		res := g.Run()
+		if res.Status != "PASS" {
+			t.Errorf("expected PASS for fix(taste) commit, got: %s (%s)", res.Status, res.Message)
+		}
+	})
+
 	t.Run("non-conventional commit", func(t *testing.T) {
 		t.Setenv("MOCK_COMMIT_FAIL", "1")
 		g := &BranchGate{}

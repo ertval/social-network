@@ -192,7 +192,7 @@ func scanFeatureDir(featureDir, wd string) (violations, warnings []string) {
 				continue
 			}
 			for _, frag := range forbidden {
-				if strings.Contains(importPath, frag) {
+				if strings.HasSuffix(importPath, frag) || strings.Contains(importPath, frag+"/") {
 					pos := fset.Position(imp.Pos())
 					violations = append(violations, fmt.Sprintf("D5: %s:%d imports %s", trimPathPrefix(pos.Filename, wd), pos.Line, importPath))
 				}

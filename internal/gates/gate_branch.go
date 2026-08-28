@@ -41,9 +41,9 @@ var (
 	// characters. Ticket-less branches (e.g. ekaramet/foo-bar) are rejected.
 	branchPattern = regexp.MustCompile(`^(epapamic|ekaramet|dkotsi|geoikonomou|smichail)/(S[0-9]+-[A-Z]+-[0-9]+|[0-9]+)-[a-z0-9-]{2,}$`)
 	// commitPattern matches Conventional Commits subjects with an allowlisted
-	// type and scope. 'sprint' and 'qa-orchestrator' are scopes actually used
-	// by this repository's history (docs(sprint), feat(qa-orchestrator)).
-	commitPattern = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert|delete)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates|notification|notifications|settings|audit|skills|grill-me|lint|tracker|ticket-tracker|sprint|qa-orchestrator)\))?!?:`)
+	// type and scope. 'sprint', 'qa-orchestrator', and 'taste' are scopes
+	// used by repository development workflows and tooling.
+	commitPattern = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert|delete)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates|notification|notifications|settings|audit|skills|grill-me|lint|tracker|ticket-tracker|sprint|qa-orchestrator|taste)\))?!?:`)
 )
 
 func (g *BranchGate) Run() Result {

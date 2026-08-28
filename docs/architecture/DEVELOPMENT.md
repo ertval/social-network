@@ -179,18 +179,22 @@ make gates
 # Or directly: go run cmd/gates/main.go --all
 ```
 
-| Gate       | Tool/Fallback                | What It Checks                                                                          |
-| ---------- | ---------------------------- | --------------------------------------------------------------------------------------- |
-| Stack      | go version / go.mod          | Go ≥ 1.25, module path `social-network`                                                 |
-| Layout     | os.Stat                      | Target directory structure exists                                                       |
-| Boundaries | golangci-lint depguard / AST | D5 — forbidden cross-slice imports                                                      |
-| DAG        | go-arch-lint / DFS           | D6 — dependency graph acyclicity (supports go-arch-lint)                                |
-| TDD        | os.Stat                      | Test files exist per command/query                                                      |
-| Migrations | glob / grep                  | Migration naming (`NNNNNN_name.up.sql`), up/down pairing, contiguous sequence           |
-| Security   | gosec / custom AST           | SQL concat, WebSocket CheckOrigin, bcrypt cost (scoped to new code)                     |
-| Branch     | regex                        | Branch naming convention `<user>/<ticket>-<detail>` (includes `dev` scope support)      |
-| Coverage   | git worktree + go test       | Coverage drop ≤5% vs base branch + absolute floor 68%; baseline red → fail-visible SKIP |
-| ScopeDrift | git diff                     | Unplanned file changes                                                                  |
+| Gate       | Tool/Fallback                        | What It Checks                                                                          |
+| ---------- | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| Stack      | go version / go.mod                  | Go ≥ 1.25, module path `social-network`                                                 |
+| Layout     | os.Stat                              | Target directory structure exists                                                       |
+| Boundaries | golangci-lint depguard / AST         | D5 — forbidden cross-slice imports                                                      |
+| DAG        | go-arch-lint / DFS                   | D6 — dependency graph acyclicity (supports go-arch-lint)                                |
+| TDD        | os.Stat                              | Test files exist per command/query                                                      |
+| Migrations | glob / grep                          | Migration naming (`NNNNNN_name.up.sql`), up/down pairing, contiguous sequence           |
+| Security   | gosec / custom AST                   | SQL concat, WebSocket CheckOrigin, bcrypt cost (scoped to new code)                     |
+| Branch     | regex                                | Branch naming convention `<user>/<ticket>-<detail>` (includes `dev` scope support)      |
+| Coverage   | git worktree + go test               | Coverage drop ≤5% vs base branch + absolute floor 68%; baseline red → fail-visible SKIP |
+| ScopeDrift | git diff                             | Unplanned file changes                                                                  |
+| Format     | gofumpt + goimports                  | Code formatting via gofumpt + goimports; missing tool → FAIL                             |
+| Lint       | golangci-lint / staticcheck + go vet | Go code style; file line limit MaxLines=500                                             |
+| GoTest     | go test -race                        | Runs Go unit tests via `go test -race <new_packages>`                                   |
+| Frontend   | bun (lint, format:check, tsc, test)  | Runs lint, format, typecheck, and tests in frontend modules                             |
 
 Default output is human-readable text; `--json` for JSON; exit 1 on failure. Run individual gates: `--gate=<name>`.
 

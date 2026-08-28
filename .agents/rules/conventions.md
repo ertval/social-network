@@ -168,7 +168,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
     - `ekaramet/S1-BE-05-db-factory`
     - `dkotsi/S3-FE-14-follow-button`
     - `smichail/42-oauth-scan-fix`
-- **Commits**: Conventional Commits. Scopes (must match `internal/gates/gate_branch.go` `commitPattern` allowlist): `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `docs`, `dev`, `gates`, `notification`, `notifications`, `settings`, `audit`, `skills`, `grill-me`, `lint`, `tracker`, `ticket-tracker`, `sprint`, `qa-orchestrator`. (`vote` absorbed into `topic/` and `comment/`.)
+- **Commits**: Conventional Commits. Scopes (must match `internal/gates/gate_branch.go` `commitPattern` allowlist): `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `docs`, `dev`, `gates`, `notification`, `notifications`, `settings`, `audit`, `skills`, `grill-me`, `lint`, `tracker`, `ticket-tracker`, `sprint`, `qa-orchestrator`, `taste`. (`vote` absorbed into `topic/` and `comment/`.)
 - **PR template**: copy `.github/PULL_REQUEST_TEMPLATE.md` → `.git/PR_DESCRIPTION.md`, fill in.
 - **Reviewers**: When opening a PR, always assign all other team developers (`epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail` excluding the PR author) as requested reviewers via `tea pulls edit --add-reviewers "<other-devs>" <PR_NUMBER>`.
 

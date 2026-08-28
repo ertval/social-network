@@ -104,8 +104,10 @@ func checkSQLBinaryConcat(fset *token.FileSet, call *ast.CallExpr, path string) 
 				allAllowed = false
 			}
 		case *ast.CallExpr:
-			// Function calls (e.g. sanitizeOrderBy(...)) are presumed to
-			// produce safe fragments.
+			// Allowlist known sanitization / placeholder function calls.
+			if !isAllowedSQLCallExpr(v) {
+				allAllowed = false
+			}
 		default:
 			allAllowed = false
 		}
@@ -122,6 +124,18 @@ func checkSQLBinaryConcat(fset *token.FileSet, call *ast.CallExpr, path string) 
 		return nil, []string{msg + " [allowlisted ?-placeholder builder: TODO(S6-SD-35): replace string concat with parameterized builder]"}
 	}
 	return []string{msg}, nil
+}
+
+// isAllowedSQLCallExpr reports whether a call expression calls a known-safe
+// query fragment generator or sanitizer.
+func isAllowedSQLCallExpr(call *ast.CallExpr) bool {
+	switch fn := call.Fun.(type) {
+	case *ast.Ident:
+		return fn.Name == "sanitizeOrderBy" || fn.Name == "sanitizeOrder" || fn.Name == "placeholders"
+	case *ast.SelectorExpr:
+		return fn.Sel.Name == "sanitizeOrderBy" || fn.Sel.Name == "sanitizeOrder" || fn.Sel.Name == "placeholders"
+	}
+	return false
 }
 
 // concatHasOrderBy reports whether the concat tree interpolates an ORDER BY

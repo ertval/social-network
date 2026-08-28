@@ -103,14 +103,19 @@ func isNilIdent(e ast.Expr) bool {
 	return ok && id.Name == "nil"
 }
 
-// isAlwaysTrueExpr reports whether e is the literal `true` or a `||` of two
-// always-true expressions.
+// isAlwaysTrueExpr reports whether e is the literal `true`, a `||` where
+// either operand is always-true, or a `&&` where both operands are always-true.
 func isAlwaysTrueExpr(e ast.Expr) bool {
 	switch v := e.(type) {
 	case *ast.Ident:
 		return v.Name == "true"
 	case *ast.BinaryExpr:
-		return v.Op == token.LOR && isAlwaysTrueExpr(v.X) && isAlwaysTrueExpr(v.Y)
+		if v.Op == token.LOR {
+			return isAlwaysTrueExpr(v.X) || isAlwaysTrueExpr(v.Y)
+		}
+		if v.Op == token.LAND {
+			return isAlwaysTrueExpr(v.X) && isAlwaysTrueExpr(v.Y)
+		}
 	}
 	return false
 }

@@ -57,6 +57,22 @@ var _ = http.StatusOK
 	}
 }
 
+func TestBoundariesGate_PrefixSubstringNoFalsePositive(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "user/transport/handler.go", `package transport
+
+import "social-network/internal/storecontracts"
+
+var _ = storecontracts.Version
+`)
+
+	g := &BoundariesGate{InternalDir: dir}
+	result := g.runAST("what", "why")
+	if result.Status != "PASS" {
+		t.Errorf("expected PASS for importing storecontracts, got %s: %s", result.Status, result.Message)
+	}
+}
+
 func TestBoundariesGate_Run(t *testing.T) {
 	oldExec := ExecCommand
 	oldLook := lookPath

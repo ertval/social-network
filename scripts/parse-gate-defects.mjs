@@ -13,8 +13,11 @@ import fs from "node:fs";
 
 const FAILURE_TYPE_MAP = {
   boundaries: "StandardsViolation",
+  "d5-boundaries": "StandardsViolation",
   dag: "StandardsViolation",
+  "d6-dag": "StandardsViolation",
   layout: "StandardsViolation",
+  "d1-layout": "StandardsViolation",
   branch: "StandardsViolation",
   tdd: "StandardsViolation",
   migrations: "StandardsViolation",
@@ -25,7 +28,15 @@ const FAILURE_TYPE_MAP = {
   lint: "StandardsViolation",
   "go-test": "StandardsViolation",
   coverage: "StandardsViolation",
+  "coverage-delta": "StandardsViolation",
   frontend: "StandardsViolation",
+};
+
+const GATE_FILE_MAP = {
+  "d5-boundaries": "gate_boundaries.go",
+  "d6-dag": "gate_dag.go",
+  "d1-layout": "gate_layout.go",
+  "coverage-delta": "gate_coverage.go",
 };
 
 function extractJsonReport(text) {
@@ -63,7 +74,9 @@ function locationFromGate(gate) {
   if (m) return m[1];
   // fallback: gate file hint
   if (gate.file) return `${gate.file}:1`;
-  return `internal/gates/gate_${gate.gate || gate.name || "unknown"}.go:1`;
+  const name = gate.gate || gate.name || "unknown";
+  const fileName = GATE_FILE_MAP[name] || `gate_${name}.go`;
+  return `internal/gates/${fileName}:1`;
 }
 
 function toDefectMarkdown(gate, iteration) {

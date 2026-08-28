@@ -417,6 +417,45 @@ func checkOrigin(r *http.Request) bool {
 	}
 }
 
+func TestSecurityGate_CheckOriginLogicalORTrue(t *testing.T) {
+	dir := t.TempDir()
+	code := `package ws
+
+func checkOrigin(r *http.Request) bool {
+	return r.Host == "example.com" || true
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "ws.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	if len(errs) == 0 {
+		t.Error("expected CheckOrigin return ... || true violation, got none")
+	}
+}
+
+func TestSecurityGate_SQLConcatUnallowedCallExpr(t *testing.T) {
+	dir := t.TempDir()
+	code := `package repo
+
+func get(db *sql.DB, param string) {
+	db.Query("SELECT id FROM users WHERE " + fetchParam())
+}
+func fetchParam() string { return "id = 1" }
+`
+	if err := os.WriteFile(filepath.Join(dir, "repo.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	if len(errs) == 0 {
+		t.Error("expected SQL injection failure for unallowed fetchParam() call, got none")
+	}
+}
+
 func TestSecurityGate_CheckOriginNil(t *testing.T) {
 	dir := t.TempDir()
 	code := `package ws
