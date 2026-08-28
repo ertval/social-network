@@ -26,6 +26,10 @@ components:
 
 deps:
   # D6 dependency DAG — leaf → higher (user is leaf)
+  # MIRRORED by allowedFeatureDeps in internal/gates/gate_dag.go: the DAG
+  # gate's no-go-arch-lint fallback re-checks these edges (ordering, in
+  # addition to cycles). Keep both in sync — TestDAGGateYAMLAllowedDepsDrift
+  # parses this section and fails on drift.
   user_slice:         { mayDependOn: [user_slice, core, platform, pkg, config, gates] }
   follow_slice:       { mayDependOn: [follow_slice, user_slice, core, platform, pkg, config, gates] }
   topic_slice:        { mayDependOn: [topic_slice, user_slice, core, platform, pkg, config, gates] }
@@ -41,3 +45,12 @@ deps:
   pkg:        { anyProjectDeps: true, anyVendorDeps: true }
   config:     { anyProjectDeps: true, anyVendorDeps: true }
   gates:      { anyProjectDeps: true, anyVendorDeps: true }
+
+# services/ (e.g. services/notifications) is deliberately NOT declared as a
+# component: it is a set of separate Go modules (own go.mod files, no replace
+# directive in the root go.mod), so it is invisible to go-arch-lint (which
+# operates on workdir internal) and to cross-module import analysis. Its
+# isolation is instead enforced by module separation plus the d6-dag fallback
+# in internal/gates/gate_dag.go, which FAILs any import of
+# social-network/services/* originating from internal/. Do not add a
+# notification component here.

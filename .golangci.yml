@@ -4,7 +4,13 @@ run:
   go: "1.25"
   modules-download-mode: readonly
   issues-exit-code: 1
-  tests: true
+  # S6-SD-35 G-04: `tests: true` made depguard scan _test.go files while the
+  # BoundariesGate AST fallback (internal/gates/gate_boundaries.go) skipped
+  # them, so the two paths could disagree on the same tree. Test files are now
+  # excluded by BOTH paths: golangci-lint skips them entirely (this flag) and
+  # the AST fallback skips *_test.go explicitly. Spot-checked: the current
+  # test files contain no D5 boundary violations.
+  tests: false
   timeout: 5m
 
 output:
@@ -54,25 +60,26 @@ linters:
   settings:
     depguard:
       rules:
-        domain_boundary:
-          files:
-            - internal/domain/**
-          deny:
-            - pkg: "social-network/internal/app"
-              desc: "domain must not depend on app layer"
-            - pkg: "social-network/internal/infra"
-              desc: "domain must not depend on infra layer"
-            - pkg: "social-network/internal/bootstrap"
-              desc: "domain must not depend on bootstrap"
-            - pkg: "social-network/internal/config"
-              desc: "domain must not depend on config"
-            - pkg: "social-network/internal/platform"
-              desc: "domain must not depend on platform"
-            - pkg: "social-network/internal/core"
-              desc: "domain must not depend on core"
+        # S6-SD-35 G-04: removed the dead `domain_boundary` rule. Its files
+        # pattern targeted internal/domain/**, which does not exist in the
+        # tree, so the rule could never fire; the D5 rules below carry the
+        # boundary enforcement.
+        #
+        # depguard matching semantics (verified against golangci-lint v2.12.2 /
+        # OpenPeeDeeP/depguard v2):
+        #   - `files:` globs are matched against the ABSOLUTE file path and
+        #     must match it in full, so every pattern needs a leading `**/`
+        #     anchor — patterns like `internal/user/commands/**` match
+        #     NOTHING. `*` does not cross `/`, `**` does.
+        #   - `pkg:` entries are plain PREFIXES (no glob support): a prefix
+        #     denies the package itself and every package below it.
+        #   - A file matching several rules is checked against ALL of them;
+        #     an import is flagged if any matching rule denies it.
         pkg_boundary:
           files:
-            - internal/pkg/**
+            # G-04: was `internal/pkg/**`, which matched nothing (see the
+            # semantics note above); anchored so the rule actually fires.
+            - "**/internal/pkg/**"
           deny:
             - pkg: "social-network/internal/app"
               desc: "pkg must not depend on app layer"
@@ -88,31 +95,172 @@ linters:
               desc: "pkg must not depend on platform"
             - pkg: "social-network/internal/core"
               desc: "pkg must not depend on core"
-        # D5 Vertical Slice Boundary Rules
+        # D5 Vertical Slice Boundary Rules. The slice set mirrors
+        # knownFeatures in internal/gates/features.go: chat, comment, event,
+        # follow, group, oauth, topic, user. Cross-slice imports of a slice
+        # ROOT package (e.g. comment -> social-network/internal/user) are
+        # sanctioned and stay allowed; what is denied is reaching into any
+        # slice's store/transport/commands/queries packages from the wrong
+        # layer. Maintenance note: when adding a non-slice directory under
+        # internal/, add a `!` negation for it to d5_slice_support below.
+        d5_slice_support:
+          # Slice root and support files: everything under a feature slice
+          # except its commands/queries/transport/store packages and except
+          # the non-slice directories negated below. Deny-by-default: no
+          # store/transport imports at all (own or cross-slice).
+          files:
+            - "**/internal/*/**"
+            - "!**/internal/*/commands/**"
+            - "!**/internal/*/queries/**"
+            - "!**/internal/*/transport/**"
+            - "!**/internal/*/store/**"
+            - "!**/internal/bootstrap/**"
+            - "!**/internal/core/**"
+            - "!**/internal/platform/**"
+            - "!**/internal/pkg/**"
+            - "!**/internal/config/**"
+            - "!**/internal/gates/**"
+          deny:
+            - pkg: "social-network/internal/chat/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/chat/transport"
+              desc: "D5: slice root/support files must not import transport"
+            - pkg: "social-network/internal/comment/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/comment/transport"
+              desc: "D5: slice root/support files must not import transport"
+            - pkg: "social-network/internal/event/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/event/transport"
+              desc: "D5: slice root/support files must not import transport"
+            - pkg: "social-network/internal/follow/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/follow/transport"
+              desc: "D5: slice root/support files must not import transport"
+            - pkg: "social-network/internal/group/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/group/transport"
+              desc: "D5: slice root/support files must not import transport"
+            - pkg: "social-network/internal/oauth/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/oauth/transport"
+              desc: "D5: slice root/support files must not import transport"
+            - pkg: "social-network/internal/topic/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/topic/transport"
+              desc: "D5: slice root/support files must not import transport"
+            - pkg: "social-network/internal/user/store"
+              desc: "D5: slice root/support files must not import store"
+            - pkg: "social-network/internal/user/transport"
+              desc: "D5: slice root/support files must not import transport"
         d5_commands_queries:
           files:
-            - "internal/*/commands/**"
-            - "internal/*/queries/**"
+            - "**/internal/*/commands/**"
+            - "**/internal/*/queries/**"
           deny:
-            - pkg: "social-network/internal/*/transport"
-              desc: "D5: commands/queries must not import transport"
-            - pkg: "social-network/internal/*/store"
+            - pkg: "social-network/internal/chat/store"
               desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/chat/transport"
+              desc: "D5: commands/queries must not import transport"
+            - pkg: "social-network/internal/comment/store"
+              desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/comment/transport"
+              desc: "D5: commands/queries must not import transport"
+            - pkg: "social-network/internal/event/store"
+              desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/event/transport"
+              desc: "D5: commands/queries must not import transport"
+            - pkg: "social-network/internal/follow/store"
+              desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/follow/transport"
+              desc: "D5: commands/queries must not import transport"
+            - pkg: "social-network/internal/group/store"
+              desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/group/transport"
+              desc: "D5: commands/queries must not import transport"
+            - pkg: "social-network/internal/oauth/store"
+              desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/oauth/transport"
+              desc: "D5: commands/queries must not import transport"
+            - pkg: "social-network/internal/topic/store"
+              desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/topic/transport"
+              desc: "D5: commands/queries must not import transport"
+            - pkg: "social-network/internal/user/store"
+              desc: "D5: commands/queries must not import store"
+            - pkg: "social-network/internal/user/transport"
+              desc: "D5: commands/queries must not import transport"
         d5_transport:
           files:
-            - "internal/*/transport/**"
+            - "**/internal/*/transport/**"
           deny:
-            - pkg: "social-network/internal/*/store"
+            - pkg: "social-network/internal/chat/store"
+              desc: "D5: transport must not import store"
+            - pkg: "social-network/internal/comment/store"
+              desc: "D5: transport must not import store"
+            - pkg: "social-network/internal/event/store"
+              desc: "D5: transport must not import store"
+            - pkg: "social-network/internal/follow/store"
+              desc: "D5: transport must not import store"
+            - pkg: "social-network/internal/group/store"
+              desc: "D5: transport must not import store"
+            - pkg: "social-network/internal/oauth/store"
+              desc: "D5: transport must not import store"
+            - pkg: "social-network/internal/topic/store"
+              desc: "D5: transport must not import store"
+            - pkg: "social-network/internal/user/store"
               desc: "D5: transport must not import store"
         d5_store:
           files:
-            - "internal/*/store/**"
+            - "**/internal/*/store/**"
           deny:
-            - pkg: "social-network/internal/*/transport"
+            - pkg: "social-network/internal/chat/transport"
               desc: "D5: store must not import transport"
-            - pkg: "social-network/internal/*/commands"
+            - pkg: "social-network/internal/chat/commands"
               desc: "D5: store must not import commands"
-            - pkg: "social-network/internal/*/queries"
+            - pkg: "social-network/internal/chat/queries"
+              desc: "D5: store must not import queries"
+            - pkg: "social-network/internal/comment/transport"
+              desc: "D5: store must not import transport"
+            - pkg: "social-network/internal/comment/commands"
+              desc: "D5: store must not import commands"
+            - pkg: "social-network/internal/comment/queries"
+              desc: "D5: store must not import queries"
+            - pkg: "social-network/internal/event/transport"
+              desc: "D5: store must not import transport"
+            - pkg: "social-network/internal/event/commands"
+              desc: "D5: store must not import commands"
+            - pkg: "social-network/internal/event/queries"
+              desc: "D5: store must not import queries"
+            - pkg: "social-network/internal/follow/transport"
+              desc: "D5: store must not import transport"
+            - pkg: "social-network/internal/follow/commands"
+              desc: "D5: store must not import commands"
+            - pkg: "social-network/internal/follow/queries"
+              desc: "D5: store must not import queries"
+            - pkg: "social-network/internal/group/transport"
+              desc: "D5: store must not import transport"
+            - pkg: "social-network/internal/group/commands"
+              desc: "D5: store must not import commands"
+            - pkg: "social-network/internal/group/queries"
+              desc: "D5: store must not import queries"
+            - pkg: "social-network/internal/oauth/transport"
+              desc: "D5: store must not import transport"
+            - pkg: "social-network/internal/oauth/commands"
+              desc: "D5: store must not import commands"
+            - pkg: "social-network/internal/oauth/queries"
+              desc: "D5: store must not import queries"
+            - pkg: "social-network/internal/topic/transport"
+              desc: "D5: store must not import transport"
+            - pkg: "social-network/internal/topic/commands"
+              desc: "D5: store must not import commands"
+            - pkg: "social-network/internal/topic/queries"
+              desc: "D5: store must not import queries"
+            - pkg: "social-network/internal/user/transport"
+              desc: "D5: store must not import transport"
+            - pkg: "social-network/internal/user/commands"
+              desc: "D5: store must not import commands"
+            - pkg: "social-network/internal/user/queries"
               desc: "D5: store must not import queries"
     revive:
       rules:

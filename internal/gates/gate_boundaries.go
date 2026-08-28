@@ -2,6 +2,20 @@
 BoundariesGate validates D5 import boundary rules between packages.
 It uses 'golangci-lint run --enable-only=depguard' to check boundaries,
 with an AST-based parser fallback if golangci-lint is not installed.
+
+Both paths exclude *_test.go files by design (S6-SD-35 G-04): depguard skips
+them via `run.tests: false` in .golangci.yml (it was `tests: true`, which let
+test files violate boundaries the AST fallback still skipped, so the two
+paths could disagree on the same tree), and the AST fallback skips them
+explicitly.
+
+The AST fallback walks every feature slice directory recursively and applies
+the D5 matrix by the file's location inside the slice (deny-by-default for
+root and support sub-packages such as helpers/): store may not import
+transport/commands/queries, transport may not import store, commands/queries
+may not import store/transport, each own-slice or cross-slice. Unparseable
+files never fail the gate; they are collected and surfaced as `| warnings:
+...` annotations in the result message.
 */
 
 package gates
@@ -16,7 +30,8 @@ import (
 )
 
 // BoundariesGate validates D5 import boundary rules (Gate #3).
-// Primary: golangci-lint with depguard. Fallback: AST scan.
+// Primary: golangci-lint with depguard. Fallback: recursive AST scan of every
+// feature slice directory.
 type BoundariesGate struct {
 	InternalDir string // defaults to "internal"
 }
@@ -68,100 +83,86 @@ func (g *BoundariesGate) runAST(what, why string) Result {
 	// Get working directory for path trimming
 	wd, _ := os.Getwd()
 
-	var errors []string
+	var violations, warnings []string
 
+	// Walk EVERY directory of every feature slice recursively: coverage is
+	// deny-by-default, so support sub-packages (e.g. helpers/) cannot bypass
+	// the gate the way they did when only transport/store/commands/queries
+	// were scanned (S6-SD-35 G-04).
 	for _, e := range entries {
 		if !e.IsDir() || !isFeatureSlice(dir, e.Name()) {
 			continue
 		}
-		featureDir := filepath.Join(dir, e.Name())
-
-		// Rule: transport/ must not import store/
-		errors = append(errors, checkImports(featureDir, "transport", []string{"/store"}, wd)...)
-
-		// Rule: store/ must not import transport/, commands/, queries/
-		errors = append(errors, checkImports(featureDir, "store", []string{"/transport", "/commands", "/queries"}, wd)...)
-
-		// Rule: commands/ must not import store/ or transport/
-		errors = append(errors, checkImports(featureDir, "commands", []string{"/store", "/transport"}, wd)...)
-
-		// Rule: queries/ must not import store/ or transport/
-		errors = append(errors, checkImports(featureDir, "queries", []string{"/store", "/transport"}, wd)...)
-
-		// Rule: feature root files (e.g. internal/user/user.go) must not import own transport/ or store/
-		errors = append(errors, checkRootImports(featureDir, []string{"/transport", "/store"}, wd)...)
+		v, w := scanFeatureDir(filepath.Join(dir, e.Name()), wd)
+		violations = append(violations, v...)
+		warnings = append(warnings, w...)
 	}
 
-	if len(errors) > 0 {
+	if len(violations) > 0 {
+		msg := fmt.Sprintf("checked: %s | why: %s | status: FAIL - %s | debug: review AST boundary import violations",
+			what, why, strings.Join(violations, "; "))
+		if len(warnings) > 0 {
+			msg += " | warnings: " + strings.Join(warnings, "; ")
+		}
 		return Result{
 			Gate:    g.Name(),
 			Status:  "FAIL",
-			Message: fmt.Sprintf("checked: %s | why: %s | status: FAIL - %s | debug: review AST boundary import violations", what, why, strings.Join(errors, "; ")),
+			Message: msg,
 		}
+	}
+
+	msg := fmt.Sprintf("checked: %s | why: %s | status: OK - no forbidden imports found (verified via AST fallback)", what, why)
+	if len(warnings) > 0 {
+		msg += " | warnings: " + strings.Join(warnings, "; ")
 	}
 	return Result{
 		Gate:    g.Name(),
 		Status:  "PASS",
-		Message: fmt.Sprintf("checked: %s | why: %s | status: OK - no forbidden imports found (verified via AST fallback)", what, why),
+		Message: msg,
 	}
 }
 
-// checkRootImports parses Go files directly in the featureDir (not subdirectories)
-// and checks for forbidden import path fragments.
-func checkRootImports(featureDir string, forbidden []string, wd string) []string {
-	var violations []string
-	fset := token.NewFileSet()
-
-	entries, err := os.ReadDir(featureDir)
-	if err != nil {
-		return nil
+// forbiddenFragments maps a Go file's location inside a feature slice (slash
+// separated path relative to the slice directory) to the import fragments it
+// must never contain, per the D5 matrix:
+//
+//	store     -> may not import any slice's transport, commands or queries
+//	transport -> may not import any slice's store
+//	commands  -> may not import any slice's store or transport
+//	queries   -> may not import any slice's store or transport
+//	anything else (slice root files, helpers/, ...): deny-by-default, same
+//	as commands/queries (no store/transport imports)
+//
+// Fragments match own-slice AND cross-slice imports: a commands file
+// importing social-network/internal/follow/store is flagged exactly like one
+// importing social-network/internal/user/store.
+func forbiddenFragments(relToFeature string) []string {
+	scope := relToFeature
+	if i := strings.IndexByte(scope, '/'); i >= 0 {
+		scope = scope[:i]
 	}
-
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
-		path := filepath.Join(featureDir, e.Name())
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-
-		f, parseErr := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
-		if parseErr != nil {
-			continue
-		}
-
-		for _, imp := range f.Imports {
-			importPath := strings.Trim(imp.Path.Value, `"`)
-			if !strings.Contains(importPath, "internal/") {
-				continue
-			}
-			for _, frag := range forbidden {
-				if strings.Contains(importPath, frag) {
-					pos := fset.Position(imp.Pos())
-					relPath := pos.Filename
-					if wd != "" {
-						relPath = strings.TrimPrefix(relPath, wd+"/")
-					}
-					violations = append(violations, fmt.Sprintf("D5: %s:%d imports %s", relPath, pos.Line, importPath))
-				}
-			}
-		}
+	switch scope {
+	case "store":
+		return []string{"/transport", "/commands", "/queries"}
+	case "transport":
+		return []string{"/store"}
+	case "commands", "queries":
+		return []string{"/store", "/transport"}
+	default:
+		// Deny-by-default: slice root and support sub-packages.
+		return []string{"/store", "/transport"}
 	}
-	return violations
 }
 
-// checkImports parses Go files in a subdirectory and checks for forbidden import path fragments.
-func checkImports(featureDir, subDir string, forbidden []string, wd string) []string {
-	dir := filepath.Join(featureDir, subDir)
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return nil
-	}
-
-	var violations []string
+// scanFeatureDir walks the entire feature directory recursively and checks
+// every non-test Go file's imports against the D5 matrix (forbiddenFragments).
+// It returns the boundary violations found plus warnings for files that could
+// not be parsed: unparseable files are surfaced as annotations instead of
+// silently skipped, but they never fail the gate on their own.
+func scanFeatureDir(featureDir, wd string) (violations, warnings []string) {
 	fset := token.NewFileSet()
 
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+	err := filepath.Walk(featureDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
@@ -174,8 +175,16 @@ func checkImports(featureDir, subDir string, forbidden []string, wd string) []st
 
 		f, parseErr := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if parseErr != nil {
-			return nil //nolint:nilerr // skip unparseable files
+			// Unparseable files are reported as warnings, not failures.
+			warnings = append(warnings, fmt.Sprintf("unparseable file skipped: %s (%v)", trimPathPrefix(path, wd), parseErr))
+			return nil
 		}
+
+		rel, relErr := filepath.Rel(featureDir, path)
+		if relErr != nil {
+			rel = path
+		}
+		forbidden := forbiddenFragments(filepath.ToSlash(rel))
 
 		for _, imp := range f.Imports {
 			importPath := strings.Trim(imp.Path.Value, `"`)
@@ -185,19 +194,24 @@ func checkImports(featureDir, subDir string, forbidden []string, wd string) []st
 			for _, frag := range forbidden {
 				if strings.Contains(importPath, frag) {
 					pos := fset.Position(imp.Pos())
-					relPath := pos.Filename
-					if wd != "" {
-						relPath = strings.TrimPrefix(relPath, wd+"/")
-					}
-					violations = append(violations, fmt.Sprintf("D5: %s:%d imports %s", relPath, pos.Line, importPath))
+					violations = append(violations, fmt.Sprintf("D5: %s:%d imports %s", trimPathPrefix(pos.Filename, wd), pos.Line, importPath))
 				}
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		violations = append(violations, fmt.Sprintf("walk error in %s: %v", dir, err))
+		violations = append(violations, fmt.Sprintf("walk error in %s: %v", featureDir, err))
 	}
 
-	return violations
+	return violations, warnings
+}
+
+// trimPathPrefix makes a scanned file path relative to the working directory
+// so gate messages reference repo-relative paths.
+func trimPathPrefix(path, wd string) string {
+	if wd != "" {
+		return strings.TrimPrefix(path, wd+"/")
+	}
+	return path
 }
