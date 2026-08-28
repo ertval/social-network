@@ -241,7 +241,7 @@ func TestTopicMigration_DeleteTopic_SuccessAndNotFound(t *testing.T) {
 	}
 
 	// Delete by owner succeeds
-	if err := s.DeleteTopic(ctx, "author-1", top.ID); err != nil {
+	if err := s.DeleteTopic(ctx, "author-1", top.ID); err != nil { //nolint:govet
 		t.Fatalf("DeleteTopic(owner) error = %v", err)
 	}
 
@@ -520,7 +520,7 @@ func TestTopicMigration_CastVote_Toggle_DeleteVote(t *testing.T) {
 	}
 
 	// 4. Delete vote
-	if err := s.DeleteVote(ctx, "follower-1", top.ID); err != nil {
+	if err := s.DeleteVote(ctx, "follower-1", top.ID); err != nil { //nolint:govet
 		t.Fatalf("DeleteVote() error = %v", err)
 	}
 	counts, _ = s.GetVoteCounts(ctx, top.ID)

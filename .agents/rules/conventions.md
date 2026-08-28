@@ -166,6 +166,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
     - `smichail/42-oauth-scan-fix`
 - **Commits**: Conventional Commits. Scopes: `user`, `topic`, `follow`, `group`, `event`, `chat`, `oauth`, `core`, `platform`, `comment`, `dev`, `gates`. (`vote` absorbed into `topic/` and `comment/`.)
 - **PR template**: copy `.github/PULL_REQUEST_TEMPLATE.md` → `.git/PR_DESCRIPTION.md`, fill in.
+- **Reviewers**: When opening a PR, always assign all other team developers (`epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail` excluding the PR author) as requested reviewers via `tea pulls edit --add-reviewers "<other-devs>" <PR_NUMBER>`.
 
 <!-- @section:rules-git:end -->
 
@@ -183,6 +184,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
 - [ ] Branch named correctly, conventional commits.
 - [ ] No dead code from your changes (unused imports/vars/functions removed).
 - [ ] PR description template filled.
+- [ ] PR description template filled and all other team developers set as reviewers.
 - [ ] Squash merged to `main`.
 
 <!-- @section:rules-dod:end -->

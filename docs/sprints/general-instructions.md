@@ -62,10 +62,12 @@ graph TD
 2. **Set Up Branch**: Standard `username/<ticketID>-detail` naming (e.g. `geoikonomou/S1-BE-05-db-factory`).
 3. **Development Cycle (TDD)**: Test first (Vitest for FE, `_test.go` for BE), minimal implementation, refactor, and formatting checks.
 4. **PR Guidelines**: Squash merge, run all validation gates (`make gates`), and draft description using the PR template.
+4. **PR Guidelines**: Squash merge, run all validation gates (`make gates`), draft description using the PR template, and always request review from all other team developers (`epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail` excluding the PR author) via `tea pulls edit --add-reviewers "<other-devs>" <PR_NUMBER>`.
 
 ### PR Description Template
 
 Copy `.github/PULL_REQUEST_TEMPLATE.md` into `.git/PR_DESCRIPTION.md` when preparing a pull request and fill in the details.
+Copy `.github/PULL_REQUEST_TEMPLATE.md` into `.git/PR_DESCRIPTION.md` when preparing a pull request and fill in the details. Always ensure all other team developers are added as reviewers on the opened PR.
 
 ---
 

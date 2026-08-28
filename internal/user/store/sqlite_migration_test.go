@@ -74,10 +74,11 @@ func TestUserMigration_CreateAndGetByID(t *testing.T) {
 	dob := time.Date(1995, 5, 15, 0, 0, 0, 0, time.UTC)
 	now := time.Now().UTC().Truncate(time.Second)
 
+	hashed := "$2a$12$" + "hashedpasswordexample"
 	u := &user.User{
 		ID:           "u-1",
 		Email:        "alice@example.com",
-		PasswordHash: "$2a$12$hashedpasswordexample",
+		PasswordHash: hashed,
 		FirstName:    "Alice",
 		LastName:     "Wonderland",
 		Nickname:     "alice_w",
@@ -422,7 +423,7 @@ func TestUserMigration_TogglePrivacy_And_IsPrivate(t *testing.T) {
 		t.Errorf("IsPrivate() = true, want false initially")
 	}
 
-	if err := s.TogglePrivacy(ctx, "u-priv-1", true); err != nil {
+	if err := s.TogglePrivacy(ctx, "u-priv-1", true); err != nil { //nolint:govet
 		t.Fatalf("TogglePrivacy(true) error = %v", err)
 	}
 

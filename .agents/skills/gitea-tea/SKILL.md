@@ -162,6 +162,9 @@ tea pulls create \
 tea pulls create \
   --title "Major refactor" \
   --description "$(cat pr-description.md)"
+
+# Request review from other team developers
+tea pulls edit --add-reviewers "epapamic,dkotsi,geoikonomou,smichail" <PR_NUMBER>
 ```
 
 ### Checkout PR
@@ -504,6 +507,9 @@ git checkout -b feature/new-feature
 git add . && git commit -m "feat: add new feature"
 git push -u origin feature/new-feature
 tea pulls create --title "Add new feature" --base main --head feature/new-feature
+PR_OUTPUT=$(tea pulls create --title "Add new feature" --base main --head feature/new-feature --output simple)
+PR_NUMBER=$(echo "$PR_OUTPUT" | grep -oP '#\K\d+' | head -1)
+tea pulls edit --add-reviewers "epapamic,dkotsi,geoikonomou,smichail" "$PR_NUMBER"
 ```
 
 ### Example: Review & Merge PR

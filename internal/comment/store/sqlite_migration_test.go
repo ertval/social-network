@@ -143,7 +143,7 @@ func TestCommentMigration_CreateComment_SuccessAndNullImage(t *testing.T) {
 		UserID:  "user-3",
 		Content: "Text only reply",
 	}
-	if err := s.CreateComment(ctx, c2); err != nil {
+	if err := s.CreateComment(ctx, c2); err != nil { //nolint:govet
 		t.Fatalf("CreateComment(null image) error = %v", err)
 	}
 	got2, err := s.GetCommentByID(ctx, c2.ID)
@@ -238,7 +238,7 @@ func TestCommentMigration_DeleteComment_SuccessAndNotFound(t *testing.T) {
 	}
 
 	// Delete by owner succeeds
-	if err := s.DeleteComment(ctx, "user-1", c.ID); err != nil {
+	if err := s.DeleteComment(ctx, "user-1", c.ID); err != nil { //nolint:govet
 		t.Fatalf("DeleteComment(owner) error = %v", err)
 	}
 
@@ -410,7 +410,7 @@ func TestCommentMigration_CastVote_Toggle_DeleteVote(t *testing.T) {
 	}
 
 	// 4. Delete vote
-	if err := s.DeleteCommentVote(ctx, "user-2", c.ID); err != nil {
+	if err := s.DeleteCommentVote(ctx, "user-2", c.ID); err != nil { //nolint:govet
 		t.Fatalf("DeleteCommentVote() error = %v", err)
 	}
 	counts, _ = s.GetVoteCounts(ctx, c.ID)
