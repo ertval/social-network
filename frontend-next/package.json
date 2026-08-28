@@ -37,8 +37,14 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.6",
     "jsdom": "^29.1.1",
+    "msw": "^2.7.0",
     "prettier": "^3.8.4",
     "typescript": "^5",
     "vitest": "^4.1.9"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }

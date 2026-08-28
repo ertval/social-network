@@ -1,5 +1,17 @@
 import type { User } from '@/lib/types';
 
+export const mockCurrentUser: User = {
+  id: '1',
+  email: 'john@example.com',
+  username: 'johndoe',
+  firstName: 'John',
+  lastName: 'Doe',
+  dateOfBirth: '1995-03-15',
+  avatarUrl: '/images/user-avatar.png',
+  isPublic: true,
+  createdAt: '2024-01-15T10:30:00Z',
+};
+
 export const suggestedUsers: User[] = [
   {
     id: '2',
@@ -81,4 +93,10 @@ export const searchResults: User[] = [
     isPublic: true,
     createdAt: '2024-02-28T10:10:00Z',
   },
+];
+
+export const allMockUsers: User[] = [
+  mockCurrentUser,
+  ...suggestedUsers,
+  ...searchResults,
 ];
