@@ -183,7 +183,6 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
 - [ ] `make gates` passes successfully.
 - [ ] Branch named correctly, conventional commits.
 - [ ] No dead code from your changes (unused imports/vars/functions removed).
-- [ ] PR description template filled.
 - [ ] PR description template filled and all other team developers set as reviewers.
 - [ ] Squash merged to `main`.
 

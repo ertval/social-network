@@ -22,10 +22,8 @@ Follow the 4 principles of software engineering to minimize coding errors (see d
 ---
 
 ## 4. Gitea CLI (tea)
-## 4. Gitea CLI (tea) & PR Reviewers
 
 Use the Gitea CLI (`tea`) to manage issues, pull requests, releases, and repository configuration under the `zone01` login.
-**When opening a PR, always set all other team developers as reviewers** (known devs: `epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail` excluding the PR author) via `tea pulls edit --add-reviewers "<other-devs>" <PR_NUMBER>`.
 
 ---
 

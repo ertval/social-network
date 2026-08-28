@@ -94,7 +94,6 @@ Verifies branch conventions, drafts the PR description, pushes the branch, and c
   echo "$PR_OUTPUT"
   ```
 - Add reviewers via Gitea API (`tea pulls edit --add-reviewers` does not exist):
-- Add reviewers via `tea pulls edit --add-reviewers`:
   ```bash
   PR_NUMBER=$(echo "$PR_OUTPUT" | grep -oP '#\K\d+' | head -1)
   API_TOKEN=$(grep -A10 'zone01' ~/.config/tea/config.yml | grep token | awk '{print $2}')
@@ -104,7 +103,6 @@ Verifies branch conventions, drafts the PR description, pushes the branch, and c
     -H "Authorization: token $API_TOKEN" \
     -d "$(echo "$ALL_REVIEWERS" | python3 -c "import json,sys; users=sys.stdin.read().strip().split(','); print(json.dumps({'reviewers': users}))")" \
     2>/dev/null
-  tea pulls edit --add-reviewers "$ALL_REVIEWERS" "$PR_NUMBER"
   ```
 - Clean up: `rm .git/PR_DESCRIPTION.md`
 

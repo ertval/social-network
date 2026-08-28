@@ -15,7 +15,6 @@ components:
   event_slice:        { in: event/** }
   chat_slice:         { in: chat/** }
   oauth_slice:        { in: oauth/** }
-  notification_slice: { in: notification/** }
 
   # Cross-cutting
   core:       { in: core/** }
@@ -34,7 +33,6 @@ deps:
   event_slice:        { mayDependOn: [event_slice, user_slice, group_slice, core, platform, pkg, config, gates] }
   chat_slice:         { mayDependOn: [chat_slice, user_slice, core, platform, pkg, config, gates] }
   oauth_slice:        { mayDependOn: [oauth_slice, user_slice, core, platform, pkg, config, gates], anyVendorDeps: true }
-  notification_slice: { mayDependOn: [notification_slice, user_slice, platform, pkg, config, gates], anyVendorDeps: true }
 
   # Shared layers
   core:       { anyProjectDeps: true, anyVendorDeps: true }

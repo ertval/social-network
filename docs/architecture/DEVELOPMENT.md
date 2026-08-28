@@ -272,7 +272,6 @@ Branches must be named in the following format:
    - `fix(core)[42]: recover from WebSocket goroutine panic`
    - `docs(dev): add onboarding setup instructions`
 4. **PR Description**: Copy `.github/PULL_REQUEST_TEMPLATE.md` into `.git/PR_DESCRIPTION.md` and fill in the details (source: [general-instructions.md](../sprints/general-instructions.md)).
-4. **PR Description & Reviewers**: Copy `.github/PULL_REQUEST_TEMPLATE.md` into `.git/PR_DESCRIPTION.md` and fill in the details (source: [general-instructions.md](../sprints/general-instructions.md)). Always set all other team developers (`epapamic`, `ekaramet`, `dkotsi`, `geoikonomou`, `smichail` excluding the PR author) as reviewers via `tea pulls edit --add-reviewers "<other-devs>" <PR_NUMBER>`.
 
 ---
 
