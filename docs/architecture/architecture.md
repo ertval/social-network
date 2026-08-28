@@ -237,27 +237,31 @@ Go-based deterministic gates under `internal/gates/` enforce architectural and c
 1. `go build ./...` — Compiles all code (legacy + new) for build safety.
 2. `go run cmd/gates/main.go --all` — Runs the 14 Go verification gates (stack, branch, format, lint, go-test, coverage, layout, boundaries, DAG, TDD, migrations, security, scope-drift, frontend).
 
-| Gate       | Tool/Fallback                | What It Checks                                                                     |
-| ---------- | ---------------------------- | ---------------------------------------------------------------------------------- |
-| Stack      | go version / go.mod          | Go ≥ 1.25, module path `social-network`                                            |
-| Layout     | os.Stat                      | Target directory structure exists                                                  |
-| Boundaries | golangci-lint depguard / AST | D5 — forbidden cross-slice imports                                                 |
-| DAG        | go-arch-lint / DFS           | D6 — dependency graph acyclicity                                                   |
-| TDD        | os.Stat                      | Test files exist per command/query                                                 |
-| Migrations | glob / grep                  | Migration naming (`NNNNNN_name.up.sql`), delimiter (`";"`)                         |
-| Security   | gosec / custom AST           | SQL concat, WebSocket CheckOrigin, bcrypt cost                                     |
-| Branch     | regex                        | Branch naming convention `<user>/<ticket>-<detail>` (includes `dev` scope support) |
-| Coverage   | git worktree + go test       | Test coverage threshold (>90%)                                                     |
-| ScopeDrift | git diff                     | Unplanned file changes                                                             |
+| Gate       | Tool/Fallback                        | What It Checks                                                                          |
+| ---------- | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| Stack      | go version / go.mod                  | Go ≥ 1.25, module path `social-network`                                                 |
+| Layout     | os.Stat                              | Target directory structure exists                                                       |
+| Boundaries | golangci-lint depguard / AST         | D5 — forbidden cross-slice imports                                                      |
+| DAG        | go-arch-lint / DFS                   | D6 — dependency graph acyclicity                                                        |
+| TDD        | os.Stat                              | Test files exist per command/query                                                      |
+| Migrations | glob / grep                          | Migration naming (`NNNNNN_name.up.sql`), up/down pairing, contiguous sequence           |
+| Security   | gosec / custom AST                   | SQL concat, WebSocket CheckOrigin, bcrypt cost                                          |
+| Branch     | regex                                | Branch naming convention `<user>/<ticket>-<detail>` (includes `dev` scope support)      |
+| Coverage   | git worktree + go test               | Coverage drop ≤5% vs base branch + absolute floor 68%; baseline red → fail-visible SKIP |
+| ScopeDrift | git diff                             | Unplanned file changes                                                                  |
+| Format     | gofumpt + goimports                  | Code formatting via gofumpt + goimports; missing tool → FAIL (no gofmt fallback)        |
+| Lint       | golangci-lint / staticcheck + go vet | Go code style; file line limit MaxLines=500 (>550 WARN, >600 FAIL)                      |
+| GoTest     | go test -race                        | Runs Go unit tests via `go test -race <new_packages>`                                   |
+| Frontend   | bun (lint, format:check, tsc, test)  | Runs lint, format, typecheck, and tests in frontend modules                             |
 
-Output: JSON with exit codes. Run via `make gates` or `go run cmd/gates/main.go --all`.
+Default output is human-readable text; `--json` for JSON; exit 1 on failure. Run via `make gates` or `go run cmd/gates/main.go --all`.
 
 ### Pre-commit / Pre-push Hooks (Lefthook)
 
 Configured in `lefthook.yml`:
 
 - **Pre-commit** (staged files, parallel): `gofumpt` + `goimports` on `*.go`, ESLint + Prettier format+lint on frontend. Auto-fixes via `stage_fixed: true`.
-- **Pre-push** (parallel): `go vet`, `go test -short`, `go build`, `go-arch-lint check` (backend); `tsc --noEmit`, `eslint`, `vitest` (frontend).
+- **Pre-push** (parallel: false): the Go verification gates via `go run ./cmd/gates/ --all --plain`.
 
 Install: `make setup-hooks`. Bypass: `--no-verify`.
 
@@ -266,4 +270,3 @@ Install: `make setup-hooks`. Bypass: `--no-verify`.
 ## 8. Requirements Verification
 
 The project's requirements checklist is maintained in [`docs/requirements/audit.md`](../requirements/audit.md). All architectural decisions and feature implementations must satisfy the conditions defined there. Sprint 6 automation tickets (S6-SD-25, S6-SD-34) implement test suites mapped directly to audit.md questions. See also the [progressive disclosure chain](../sprints/general-instructions.md#linear-progressive-disclosure-navigation-chain) (Stage 7).
-

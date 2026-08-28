@@ -682,6 +682,14 @@ func ValidateImageHeader(data []byte) error {
   }
   ```
 
+### 5.4 SQL ORDER BY Whitelisting
+
+Dynamic `ORDER BY` clauses must never interpolate raw user input. Sort direction is restricted to the strict whitelist `["ASC", "DESC"]` via the `sanitizeOrder` / `sanitizeOrderBy` helpers — any value outside the whitelist is rejected before it reaches a query. All other user-supplied values remain strictly parameterized (`?` placeholders); string concatenation is prohibited.
+
+### 5.5 Session Cookie Flags
+
+Session cookies must be issued with `HttpOnly` and `SameSite=Lax`. The `Secure` flag is config-driven: enabled for HTTPS deployments, disabled for local HTTP development.
+
 ---
 
 ## 6. Frontend Specifications (Next.js & shadcn/ui)
@@ -756,7 +764,7 @@ A multi-tiered testing and validation pipeline ensures security, correctness, an
 - **Native compiler warnings**: `go vet $(NEW_PKGS)` runs in scoped CI and hooks.
 - **CVE Scan**: `govulncheck $(NEW_PKGS) || true` is run during scoped CI and local builds to identify vulnerabilities without blocking PRs on stdlib issues.
 - **Architecture verification**: Deterministic Go gates in `internal/gates/` (see [README](../../internal/gates/README.md)) enforce boundary rules (D5), dependency DAG (D6), branch naming (including `dev` scope support), security checks (gosec + custom AST, scoped to new code), test coverage threshold, and scope drift detection. Run via `make gates` or `go run cmd/gates/main.go --all`.
-- **Pre-commit hooks**: Lefthook auto-formats staged files (gofumpt/goimports for BE, eslint + prettier for FE) on commit. Pre-push runs `go vet`, `go test -short`, `go build`, `go-arch-lint`, `tsc --noEmit`, `eslint`, `vitest`. Install: `make setup-hooks`.
+- **Pre-commit hooks**: Lefthook auto-formats staged files (gofumpt/goimports for BE, eslint + prettier for FE) on commit. Pre-push runs the Go verification gates (`go run ./cmd/gates/ --all --plain`, parallel: false, timeout 300s; report tee'd to `.gates-report.log`). Install: `make setup-hooks`.
 
 #### 7.1.2 Automated Testing
 

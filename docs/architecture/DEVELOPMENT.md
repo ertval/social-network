@@ -179,20 +179,20 @@ make gates
 # Or directly: go run cmd/gates/main.go --all
 ```
 
-| Gate       | Tool/Fallback                | What It Checks                                                                     |
-| ---------- | ---------------------------- | ---------------------------------------------------------------------------------- |
-| Stack      | go version / go.mod          | Go ≥ 1.25, module path `social-network`                                            |
-| Layout     | os.Stat                      | Target directory structure exists                                                  |
-| Boundaries | golangci-lint depguard / AST | D5 — forbidden cross-slice imports                                                 |
-| DAG        | go-arch-lint / DFS           | D6 — dependency graph acyclicity (supports go-arch-lint)                           |
-| TDD        | os.Stat                      | Test files exist per command/query                                                 |
-| Migrations | glob / grep                  | Migration naming (`NNNNNN_name.up.sql`), delimiter (`";"`)                         |
-| Security   | gosec / custom AST           | SQL concat, WebSocket CheckOrigin, bcrypt cost (scoped to new code)                |
-| Branch     | regex                        | Branch naming convention `<user>/<ticket>-<detail>` (includes `dev` scope support) |
-| Coverage   | git worktree + go test       | Test coverage threshold (>90%)                                                     |
-| ScopeDrift | git diff                     | Unplanned file changes                                                             |
+| Gate       | Tool/Fallback                | What It Checks                                                                          |
+| ---------- | ---------------------------- | --------------------------------------------------------------------------------------- |
+| Stack      | go version / go.mod          | Go ≥ 1.25, module path `social-network`                                                 |
+| Layout     | os.Stat                      | Target directory structure exists                                                       |
+| Boundaries | golangci-lint depguard / AST | D5 — forbidden cross-slice imports                                                      |
+| DAG        | go-arch-lint / DFS           | D6 — dependency graph acyclicity (supports go-arch-lint)                                |
+| TDD        | os.Stat                      | Test files exist per command/query                                                      |
+| Migrations | glob / grep                  | Migration naming (`NNNNNN_name.up.sql`), up/down pairing, contiguous sequence           |
+| Security   | gosec / custom AST           | SQL concat, WebSocket CheckOrigin, bcrypt cost (scoped to new code)                     |
+| Branch     | regex                        | Branch naming convention `<user>/<ticket>-<detail>` (includes `dev` scope support)      |
+| Coverage   | git worktree + go test       | Coverage drop ≤5% vs base branch + absolute floor 68%; baseline red → fail-visible SKIP |
+| ScopeDrift | git diff                     | Unplanned file changes                                                                  |
 
-Output is JSON with exit codes (0 = pass). Run individual gates: `--gate=<name>`.
+Default output is human-readable text; `--json` for JSON; exit 1 on failure. Run individual gates: `--gate=<name>`.
 
 ### Pre-commit & Pre-push Hooks (Lefthook)
 
@@ -256,20 +256,20 @@ Branches must be named in the following format:
 **Examples:**
 
 - `epapamic/S1-BE-05-db-factory`
-- `ekaramet/fix-websocket-panic`
-- `geoikonomou/docs-dev-env`
+- `ekaramet/S6-SD-35-gates-strict-audit-remediation`
+- `dkotsi/S3-FE-14-follow-button`
 
 ### Pull Request & Commit Strategy
 
 1. **Trunk-Based Development**: Keep feature branches short-lived (≤ 3 days).
 2. **Squash Merge**: All branches are squashed into `main` as a single commit.
-3. **Conventional Commits with Ticket ID**: The squashed commit must follow the [Conventional Commits](https://www.conventionalcommits.org/) format with ticket ID:
+3. **Conventional Commits with Ticket ID**: The squashed commit must follow the [Conventional Commits](https://www.conventionalcommits.org/) format; put the ticket ID in the description (bracketed `[<ID>]` segments after the scope are not supported by the commit gate):
    ```
-   <type>(<scope>)[<ID>]: <description>
+   <type>(<scope>): <description>
    ```
    _Examples:_
-   - `feat(user)[S2-BE-17]: add register command with age validation`
-   - `fix(core)[42]: recover from WebSocket goroutine panic`
+   - `feat(user): add register command with age validation (S2-BE-17)`
+   - `fix(core): recover from WebSocket goroutine panic (#42)`
    - `docs(dev): add onboarding setup instructions`
 4. **PR Description**: Copy `.github/PULL_REQUEST_TEMPLATE.md` into `.git/PR_DESCRIPTION.md` and fill in the details (source: [general-instructions.md](../sprints/general-instructions.md)).
 

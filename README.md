@@ -319,12 +319,12 @@ go run cmd/gates/main.go --gate=d1-layout       # Directory structure (D1 layout
 go run cmd/gates/main.go --gate=d5-boundaries   # D5 import boundary rules
 go run cmd/gates/main.go --gate=d6-dag          # D6 dependency graph acyclicity (supports go-arch-lint)
 go run cmd/gates/main.go --gate=tdd             # Test file presence
-go run cmd/gates/main.go --gate=migrations      # Migration naming/delimiter
+go run cmd/gates/main.go --gate=migrations      # Migration naming, up/down pairing, contiguous sequence (delimiter not yet enforced — pinned TODO(S6-SD-35))
 go run cmd/gates/main.go --gate=security        # gosec + govulncheck + custom AST checks (scoped to new code)
 go run cmd/gates/main.go --gate=branch          # branch naming convention (includes 'dev' scope)
 go run cmd/gates/main.go --gate=coverage-delta  # test coverage threshold
 go run cmd/gates/main.go --gate=scope-drift     # scope creep detection
-go run cmd/gates/main.go --gate=format          # code formatting (gofumpt / gofmt)
+go run cmd/gates/main.go --gate=format          # code formatting (gofumpt + goimports; missing tool → FAIL, no gofmt fallback)
 go run cmd/gates/main.go --gate=lint            # code linting (golangci-lint / staticcheck / go vet)
 go run cmd/gates/main.go --gate=go-test         # Go unit tests
 go run cmd/gates/main.go --gate=frontend        # frontend CI checks (lint, format, tsc, test)
@@ -344,9 +344,7 @@ make setup-hooks
 #   - Backend: gofumpt + goimports formatting (auto-fixed)
 #   - Frontend: Prettier + ESLint
 
-# Pre-push:
-#   - Backend: go vet ./..., go test -short ./..., go build ./..., go-arch-lint check
-#   - Frontend: tsc --noEmit, eslint, vitest
+# Pre-push: runs the Go verification gates — `go run ./cmd/gates/ --all --plain` (parallel: false, timeout 300s), report tee'd to `.gates-report.log`.
 ```
 
 To bypass hooks temporarily: `git commit --no-verify` or `git push --no-verify`.
@@ -461,15 +459,17 @@ All branches must match the naming schema: `<username>/<ticket/issue-ID>-<detail
 Squash-merged commits onto the main branch must follow the **Conventional Commits** standard:
 
 ```
-<type>(<scope>)[<ID>]: <description>
+<type>(<scope>): <description>
 
 [Optional Body explaining the why behind changes]
 ```
 
+Bracketed ticket segments (`[<ID>]`) are **not** supported by the commit gate — put the ticket in the branch name instead.
+
 - _Examples_:
-  - `feat(follow)[S3-BE-37]: add follow requests workflow`
-  - `fix(core)[42]: recover from websocket write panic`
-  - `refactor(topic)[S2-BE-26]: migrate topic store to vertical slice`
+  - `feat(follow): add follow requests workflow (S3-BE-37)`
+  - `fix(core): recover from websocket write panic (#42)`
+  - `refactor(topic): migrate topic store to vertical slice (S2-BE-26)`
 
 ### 🏁 Definition of Done (DoD)
 

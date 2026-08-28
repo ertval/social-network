@@ -8,22 +8,28 @@ Catch violations early — at commit time, pre-push, and CI — before code reac
 
 ## Gate Catalog
 
-| #   | Gate             | File                 | Rule                       | What It Checks                                                                                                               |
-| --- | ---------------- | -------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `stack`          | `gate_stack.go`      | Stack Configuration        | `go.mod` (Go version and module name), `.env` (SQLite WAL/busy timeout), Next.js frontend, and `internal/platform` readiness |
-| 2   | `d1-layout`      | `gate_layout.go`     | D1 — Vertical Slice Layout | Each feature has `<feature>.go`, `commands/`, `queries/`, `transport/`, `store/`                                             |
-| 3   | `d5-boundaries`  | `gate_boundaries.go` | D5 — Import Boundaries     | No feature root/commands/queries imports own store/transport; no store imports commands/queries/transport                    |
-| 4   | `d6-dag`         | `gate_dag.go`        | D6 — Dependency DAG        | Feature import graph acyclic (DFS cycle detection); no feature imports `notification`                                        |
-| 5   | `tdd`            | `gate_tdd.go`        | Test Coverage per Slice    | Each `commands/` dir with Go files must have matching `*_test.go`                                                            |
-| 6   | `migrations`     | `gate_migrations.go` | Migration Integrity        | Every `.up.sql` has matching `.down.sql`; no colon-terminated statements                                                     |
-| 7   | `security`       | `gate_security.go`   | Security & Vulns           | `gosec` + `govulncheck` + AST checks: bcrypt cost ≥ 12, no SQL concat, no unconditional `CheckOrigin`                        |
-| 8   | `branch`         | `gate_branch.go`     | Branch & Commits           | Branch matches `<user>/<ticket-ID>-<detail>`; commits follow Conventional Commits                                            |
-| 9   | `coverage-delta` | `gate_coverage.go`   | Coverage Threshold         | Test coverage drop ≤ 5% vs base branch (git worktree)                                                                        |
-| 10  | `scope-drift`    | `gate_scopedrift.go` | Scope Drift                | Advisory: files changed vs base branch count                                                                                 |
-| 11  | `format`         | `gate_format.go`     | Code Formatting            | Checks formatting via `gofumpt` and `goimports`                                                                              |
-| 12  | `lint`           | `gate_lint.go`       | Code Quality / Lint        | Checks Go code style using `golangci-lint` (or fallback tools `staticcheck` + `go vet`); file line limit MaxLines=500        |
-| 13  | `go-test`        | `gate_unittest.go`   | Go Unit Tests              | Runs Go unit tests via `go test -race <new_packages>`                                                                        |
-| 14  | `frontend`       | `gate_frontend.go`   | Frontend CI                | Runs lint, format, typecheck, and tests in frontend modules                                                                  |
+| #   | Gate             | File                 | Rule                       | What It Checks                                                                                                                                                 |
+| --- | ---------------- | -------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `stack`          | `gate_stack.go`      | Stack Configuration        | `go.mod` (Go version and module name), `.env` (SQLite WAL/busy timeout), Next.js frontend, and `internal/platform` readiness                                   |
+| 2   | `d1-layout`      | `gate_layout.go`     | D1 — Vertical Slice Layout | Each feature has `<feature>.go`, `commands/`, `queries/`, `transport/`, `store/`                                                                               |
+| 3   | `d5-boundaries`  | `gate_boundaries.go` | D5 — Import Boundaries     | No feature root/commands/queries imports own store/transport; no store imports commands/queries/transport                                                      |
+| 4   | `d6-dag`         | `gate_dag.go`        | D6 — Dependency DAG        | Dependency ordering mirrors `.go-arch-lint.yml` (`allowedFeatureDeps` with drift test), `services/` module isolation, DFS acyclicity                           |
+| 5   | `tdd`            | `gate_tdd.go`        | Test Coverage per Slice    | Every non-test `.go` in `commands/` and `queries/` must have a sibling `*_test.go` containing `func Test`; known gaps pinned via `tddWaivers` (TODO(S6-SD-35)) |
+| 6   | `migrations`     | `gate_migrations.go` | Migration Integrity        | `NNNNNN_` naming + contiguous sequence; every `.up.sql` has matching `.down.sql` (delimiter check not yet enforced — pinned TODO(S6-SD-35))                    |
+| 7   | `security`       | `gate_security.go`   | Security & Vulns           | `gosec` + `govulncheck` + AST checks: bcrypt cost ≥ 12, no SQL concat, no unconditional `CheckOrigin`                                                          |
+| 8   | `branch`         | `gate_branch.go`     | Branch & Commits           | Branch matches `<user>/<ticket-ID>-<detail>`; commits follow Conventional Commits                                                                              |
+| 9   | `coverage-delta` | `gate_coverage.go`   | Coverage Threshold         | Test coverage drop ≤ 5% vs base branch (git worktree) + absolute floor 68%; baseline red → SKIP                                                                |
+| 10  | `scope-drift`    | `gate_scopedrift.go` | Scope Drift                | Advisory: files changed vs base branch count                                                                                                                   |
+| 11  | `format`         | `gate_format.go`     | Code Formatting            | Checks formatting via `gofumpt` and `goimports`                                                                                                                |
+| 12  | `lint`           | `gate_lint.go`       | Code Quality / Lint        | Checks Go code style using `golangci-lint` (or fallback tools `staticcheck` + `go vet`); file line limit MaxLines=500                                          |
+| 13  | `go-test`        | `gate_unittest.go`   | Go Unit Tests              | Runs Go unit tests via `go test -race <new_packages>`                                                                                                          |
+| 14  | `frontend`       | `gate_frontend.go`   | Frontend CI                | Runs lint, format, typecheck, and tests in frontend modules                                                                                                    |
+
+## Status Semantics
+
+- **PASS** — the gate ran and its check verified OK.
+- **FAIL** — a violation was found, or a required tool is missing; blocks the run (overall exit 1).
+- **SKIP** — fail-visible "not applicable", never a silent pass: required security tools absent (`gosec`/`govulncheck`), coverage baseline red, no frontend scaffold, and informational scope-drift (never affects Overall). Every SKIP reports its reason.
 
 ## File Map
 
@@ -40,7 +46,7 @@ internal/gates/
 ├── gate_boundaries.go          # Gate #3: D5 — import boundary rules (golangci-lint depguard / AST fallback)
 ├── gate_dag.go                 # Gate #4: D6 — dependency graph acyclicity (go-arch-lint / DFS)
 ├── gate_tdd.go                 # Gate #5: TDD — test file presence per commands/ dir
-├── gate_migrations.go          # Gate #6: Migration naming + delimiter checks
+├── gate_migrations.go          # Gate #6: Migration naming + up/down pairing + contiguous sequence (delimiter check pinned TODO(S6-SD-35))
 ├── gate_security.go            # Gate #7: Security — gosec + govulncheck + AST checks
 ├── gate_branch.go              # Gate #8: Branch naming + conventional commits
 ├── gate_coverage.go            # Gate #9: Coverage delta vs base branch

@@ -97,7 +97,7 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
 - Notifications panel (bell icon, unread count) must be visually distinct from Chat.
 - Real-time notifications via SSE (`GET /api/notifications/stream`) with 15s polling fallback.
 - **Chat gate**: non-followed users cannot chat. Show: _"At least one user must follow the other to initiate a chat."_
-- Pre-commit: `gofumpt`/`goimports` (BE), `prettier --write`/`eslint` (FE). Pre-push: `go vet ./...` + `go test -short ./...` + `go build ./...` + `go-arch-lint check` (BE), `tsc --noEmit` + `bun run lint` + `bun run test` (FE).
+- Pre-commit: `gofumpt`/`goimports` (BE), `prettier --write`/`eslint` (FE). Pre-push: Go verification gates (`go run cmd/gates/main.go --all --plain`).
 
 <!-- @section:rules-fe:end -->
 
@@ -131,23 +131,23 @@ Refer to [general-instructions.md](../../docs/sprints/general-instructions.md) f
   grep -rn 'import' internal/*/transport/ internal/*/store/ | grep 'internal/' | grep -v 'platform/' | grep -v 'pkg/' | grep -v 'infra/'
   ```
 - **Go verification gates** (`cmd/gates/main.go`). See [README](../../internal/gates/README.md) for full catalog, file map, and architecture:
-  | Gate           | Check                                   | Tool/Fallback                         |
-  | -------------- | --------------------------------------- | ------------------------------------- |
-  | Stack          | Go version ≥ 1.25, module path          | go version / go.mod                   |
-  | Layout         | target directory structure              | os.Stat                               |
-  | Boundaries     | D5 forbidden imports                    | golangci-lint depguard / AST          |
-  | DAG            | D6 acyclic dependencies                 | go-arch-lint / DFS                    |
-  | TDD            | test file presence per command/query    | os.Stat                               |
-  | Migrations     | migration naming, delimiter             | glob / grep                           |
-  | Security       | SQL concat, WS CheckOrigin, bcrypt cost | gosec / custom AST                    |
-  | Branch         | branch naming convention                | regex                                 |
-  | coverage-delta | test coverage >90%                      | git worktree + go test                |
-  | scope-drift    | unplanned file changes                  | git diff                              |
-  | format         | gofumpt + goimports formatting          | gofumpt, goimports / gofmt            |
-  | lint           | code style + file line limit (500)      | golangci-lint / staticcheck + go vet  |
-  | go-test        | unit tests pass with -race              | go test -race                         |
-  | frontend       | lint, format:check, typecheck, tests    | bun run lint, format:check, tsc, test |
-  - Flags: `--all`, `--gate=<name>`. JSON output.
+  | Gate           | Check                                                  | Tool/Fallback                             |
+  | -------------- | ------------------------------------------------------ | ----------------------------------------- |
+  | Stack          | Go version ≥ 1.25, module path                         | go version / go.mod                       |
+  | Layout         | target directory structure                             | os.Stat                                   |
+  | Boundaries     | D5 forbidden imports                                   | golangci-lint depguard / AST              |
+  | DAG            | D6 acyclic dependencies                                | go-arch-lint / DFS                        |
+  | TDD            | test file presence per command/query                   | os.Stat                                   |
+  | Migrations     | migration naming, up/down pairing, contiguous sequence | glob / grep                               |
+  | Security       | SQL concat, WS CheckOrigin, bcrypt cost                | gosec / custom AST                        |
+  | Branch         | branch naming convention                               | regex                                     |
+  | coverage-delta | coverage drop ≤5% vs base + absolute floor 68%         | git worktree + go test                    |
+  | scope-drift    | unplanned file changes                                 | git diff                                  |
+  | format         | gofumpt + goimports formatting                         | gofumpt + goimports (missing tool → FAIL) |
+  | lint           | code style + file line limit (500)                     | golangci-lint / staticcheck + go vet      |
+  | go-test        | unit tests pass with -race                             | go test -race                             |
+  | frontend       | lint, format:check, typecheck, tests                   | bun run lint, format:check, tsc, test     |
+  - Flags: `--all`, `--gate=<name>`; JSON via `--json` (default human-readable).
 - **Performance gate**: `make ci-bench` each PR. Fail if regression > 10%.
 - Smoke test scenarios A1–D3: see `docs/sprints/general-instructions.md`.
 
