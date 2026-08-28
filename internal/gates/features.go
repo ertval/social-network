@@ -5,29 +5,56 @@ import (
 	"path/filepath"
 )
 
+// knownFeatures is the allowlist of vertical slice feature packages under
+// internal/. A directory under internal/ counts as a feature slice only if it
+// is listed here OR it carries an explicit `.feature-slice` marker file
+// (opt-in for new slices). Every other directory is skipped by slice-scoped
+// gates entirely — the old deny-list default-true behaviour is gone
+// (TODO(S6-SD-35): allowlist + marker gating, gates strict audit remediation).
+var knownFeatures = map[string]bool{
+	"user": true, "follow": true, "topic": true, "comment": true,
+	"group": true, "event": true, "chat": true, "oauth": true,
+}
+
+// featureMarker opts a directory into being treated as a feature slice even
+// when it is not in knownFeatures. Marking an incomplete slice is an explicit
+// opt-in to completeness enforcement: a marked-but-incomplete slice FAILs the
+// layout gate instead of being pinned as a warning.
+const featureMarker = ".feature-slice"
+
+// wsFeatures are the features expected to expose a websocket transport
+// (transport/ws.go). Any other feature carrying a ws.go fails the layout gate.
+var wsFeatures = map[string]bool{
+	"chat": true, "group": true,
+}
+
 // isFeatureSlice checks if a directory under internalDir is a feature slice.
 // It matches if the directory contains a `.feature-slice` marker file,
-// OR if it is a directory under internalDir that is not in the skipDirs list.
+// OR if it is a known feature slice (allowlist in knownFeatures).
+// Unknown directories are NOT feature slices and gates skip them entirely.
 func isFeatureSlice(internalDir, name string) bool {
-	// Marker file takes precedence
-	marker := filepath.Join(internalDir, name, ".feature-slice")
+	// Marker file takes precedence: explicit opt-in to slice treatment.
+	marker := filepath.Join(internalDir, name, featureMarker)
 	if _, err := os.Stat(marker); err == nil {
 		return true
 	}
 
-	// Restrict skipDirs check to top-level directories of internalDir
-	if skipDirs[name] {
+	// Allowlist: only known features, and only when actually a directory.
+	if !knownFeatures[name] {
 		return false
 	}
+	info, err := os.Stat(filepath.Join(internalDir, name))
+	return err == nil && info.IsDir()
+}
 
-	// By default, if it's a directory and not in skipDirs, treat it as a feature slice
-	dirPath := filepath.Join(internalDir, name)
-	info, err := os.Stat(dirPath)
-	if err == nil && info.IsDir() {
-		return true
-	}
-
-	return false
+// skipDirs are directories under internal/ that are not feature slices.
+// Superseded for slice classification by the knownFeatures allowlist above;
+// retained only because the DAG gate filters non-feature dependencies with it
+// while building the feature dependency graph (gate_dag.go).
+var skipDirs = map[string]bool{
+	"core": true, "platform": true, "pkg": true, "config": true,
+	"bootstrap": true, "domain": true, "infra": true, "app": true,
+	"gates": true, "storecontracts": true,
 }
 
 // NewDirs lists all the target new codebase directories.
