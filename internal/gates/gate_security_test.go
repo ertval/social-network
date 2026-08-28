@@ -22,7 +22,7 @@ func hash(pw []byte) ([]byte, error) {
 	}
 
 	g := &SecurityGate{InternalDir: dir}
-	errs := g.runASTChecks()
+	errs, _ := g.runASTChecks()
 	if len(errs) == 0 {
 		t.Error("expected bcrypt cost violation, got none")
 	}
@@ -43,7 +43,7 @@ func hash(pw []byte) ([]byte, error) {
 	}
 
 	g := &SecurityGate{InternalDir: dir}
-	errs := g.runASTChecks()
+	errs, _ := g.runASTChecks()
 	if len(errs) != 0 {
 		t.Errorf("expected no violations for cost 14, got: %v", errs)
 	}
@@ -64,7 +64,7 @@ func query(id string) string {
 	}
 
 	g := &SecurityGate{InternalDir: dir}
-	errs := g.runASTChecks()
+	errs, _ := g.runASTChecks()
 	if len(errs) == 0 {
 		t.Error("expected SQL injection warning, got none")
 	}
@@ -78,6 +78,7 @@ func TestSecurityGate_Run(t *testing.T) {
 		lookPath = oldLook
 	}()
 	ExecCommand = mockExecCommand
+	t.Chdir("../..") // prod mode (no InternalDir) checks real repo files
 
 	g := &SecurityGate{}
 
@@ -112,7 +113,7 @@ var upgrader = websocket.Upgrader{
 	}
 
 	g := &SecurityGate{InternalDir: dir}
-	errs := g.runASTChecks()
+	errs, _ := g.runASTChecks()
 	if len(errs) == 0 {
 		t.Error("expected WebSocket CheckOrigin violation, got none")
 	}
@@ -138,7 +139,7 @@ func myCheckOrigin(r *http.Request) bool {
 	}
 
 	g := &SecurityGate{InternalDir: dir}
-	errs := g.runASTChecks()
+	errs, _ := g.runASTChecks()
 	if len(errs) < 2 {
 		t.Errorf("expected at least 2 WebSocket CheckOrigin violations (assignment + func decl), got %d: %v", len(errs), errs)
 	}
@@ -179,7 +180,7 @@ func hash6(pw []byte) {
 	}
 
 	g := &SecurityGate{InternalDir: dir}
-	errs := g.runASTChecks()
+	errs, _ := g.runASTChecks()
 	// Should flag: hash2 (BadCost=10), hash3 (LowCost=9), hash4 (DefaultCostVal=bcrypt.DefaultCost=10), hash5 (MinCostVal=bcrypt.MinCost=4), hash6 (bcrypt.DefaultCost=10)
 	if len(errs) != 5 {
 		t.Errorf("expected 5 bcrypt violations, got %d: %v", len(errs), errs)
@@ -237,7 +238,7 @@ func test() {
 	}
 
 	g := &SecurityGate{InternalDir: dir}
-	_ = g.runASTChecks()
+	_, _ = g.runASTChecks()
 }
 
 func TestSecurityGate_HasThirdPartyVulns(t *testing.T) {
@@ -271,16 +272,20 @@ func TestSecurityGate_RunProdPath(t *testing.T) {
 	}()
 	ExecCommand = mockExecCommand
 	lookPath = func(name string) (string, error) { return "", os.ErrNotExist }
+	t.Chdir("../..") // prod mode (no InternalDir) checks real repo files
 
 	g := &SecurityGate{}
 	t.Setenv("MOCK_FAIL", "0")
 
 	res := g.Run()
-	if res.Status != "PASS" && res.Status != "FAIL" {
-		t.Errorf("expected PASS or FAIL, got: %s (%s)", res.Status, res.Message)
+	if res.Status != "SKIP" {
+		t.Errorf("expected SKIP with all security tools missing, got: %s (%s)", res.Status, res.Message)
 	}
-	if !strings.Contains(res.Message, "AST only") {
-		t.Errorf("expected 'AST only' suffix in message, got: %s", res.Message)
+	if !strings.Contains(res.Message, "security tools not found") {
+		t.Errorf("expected 'security tools not found' message, got: %s", res.Message)
+	}
+	if strings.Contains(res.Message, "status: OK") {
+		t.Errorf("missing tools must never yield a PASS, got: %s", res.Message)
 	}
 }
 
@@ -293,6 +298,7 @@ func TestSecurityGate_RunProdPath_WithTools(t *testing.T) {
 	}()
 	ExecCommand = mockExecCommand
 	lookPath = func(name string) (string, error) { return name, nil }
+	t.Chdir("../..") // prod mode (no InternalDir) checks real repo files
 
 	g := &SecurityGate{}
 	t.Setenv("MOCK_FAIL", "0")
@@ -303,5 +309,206 @@ func TestSecurityGate_RunProdPath_WithTools(t *testing.T) {
 	}
 	if !strings.Contains(res.Message, "gosec + govulncheck + AST") {
 		t.Errorf("expected all tools in message, got: %s", res.Message)
+	}
+}
+
+func TestSecurityGate_SQLBinaryConcat(t *testing.T) {
+	dir := t.TempDir()
+	code := `package repo
+
+type db struct{}
+
+func (d *db) Exec(query string, args ...any) {}
+
+func query(input string, d *db) {
+	d.Exec("SELECT * FROM users WHERE name = '" + input + "'")
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "repo.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	if len(errs) == 0 {
+		t.Error("expected SQL `+` concat violation, got none")
+	}
+	if len(errs) > 0 && !strings.Contains(errs[0], "string concatenation into Exec query") {
+		t.Errorf("unexpected message: %v", errs)
+	}
+}
+
+func TestSecurityGate_SQLConcatAllowlistedBuilder(t *testing.T) {
+	dir := t.TempDir()
+	code := `package repo
+
+type db struct{}
+
+func (d *db) QueryRow(query string, args ...any) {}
+
+var whereClause = "name = ? AND id = ?"
+
+func list(d *db) {
+	d.QueryRow("SELECT id FROM users WHERE "+whereClause)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "repo.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, warns := g.runASTChecks()
+	if len(errs) != 0 {
+		t.Errorf("allowlisted ?-placeholder builder must not fail, got: %v", errs)
+	}
+	if len(warns) == 0 || !strings.Contains(warns[0], "allowlisted") {
+		t.Errorf("expected allowlist warning, got: %v", warns)
+	}
+}
+
+func TestSecurityGate_OrderByWithoutSanitizer(t *testing.T) {
+	dir := t.TempDir()
+	code := `package repo
+
+type db struct{}
+
+func (d *db) QueryRow(query string, args ...any) {}
+
+func list(sortCol string, d *db) {
+	d.QueryRow("SELECT id FROM topics ORDER BY " + sortCol)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "repo.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	found := false
+	for _, e := range errs {
+		if strings.Contains(e, "ORDER BY interpolation must use the sanitizeOrder") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected ORDER BY whitelist violation, got: %v", errs)
+	}
+}
+
+func TestSecurityGate_NestedCheckOriginReturnTrue(t *testing.T) {
+	dir := t.TempDir()
+	code := `package ws
+
+func checkOrigin(r *http.Request) bool {
+	if r.Host == "evil" {
+		return true
+	}
+	return false
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "ws.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	if len(errs) == 0 {
+		t.Error("expected nested CheckOrigin return true violation, got none")
+	}
+}
+
+func TestSecurityGate_CheckOriginNil(t *testing.T) {
+	dir := t.TempDir()
+	code := `package ws
+
+var upgrader = websocket.Upgrader{
+	CheckOrigin: nil,
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "ws.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	if len(errs) == 0 || !strings.Contains(errs[0], "CheckOrigin is nil") {
+		t.Errorf("expected CheckOrigin nil violation, got: %v", errs)
+	}
+}
+
+func TestSecurityGate_EmptyOriginAllowlistWarns(t *testing.T) {
+	dir := t.TempDir()
+	code := `package ws
+
+func checkOrigin(origin string) bool {
+	if origin == "" {
+		return true
+	}
+	return false
+}
+`
+	sub := filepath.Join(dir, "core", "server")
+	if err := os.MkdirAll(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "ws.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, warns := g.runASTChecks()
+	for _, e := range errs {
+		if strings.Contains(e, "returns true unconditionally") && strings.Contains(e, filepath.Join("core", "server", "ws.go")) {
+			t.Errorf("allowlisted empty-origin branch must not fail: %v", errs)
+		}
+	}
+	found := false
+	for _, w := range warns {
+		if strings.Contains(w, "allows empty origin") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected empty-origin allowlist warning, got errs=%v warns=%v", errs, warns)
+	}
+}
+
+func TestSecurityGate_BcryptAliasedImport(t *testing.T) {
+	dir := t.TempDir()
+	code := `package auth
+
+import mybcrypt "golang.org/x/crypto/bcrypt"
+
+func hash(pw []byte) ([]byte, error) {
+	return mybcrypt.GenerateFromPassword(pw, mybcrypt.DefaultCost)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "auth.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	if len(errs) == 0 {
+		t.Error("expected aliased bcrypt.DefaultCost violation, got none")
+	}
+}
+
+func TestSecurityGate_ParseErrorIsReported(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "broken.go"), []byte("package repo\nfunc broken( {"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &SecurityGate{InternalDir: dir}
+	errs, _ := g.runASTChecks()
+	found := false
+	for _, e := range errs {
+		if strings.Contains(e, "unparseable source file") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected unparseable-file error, got: %v", errs)
 	}
 }
