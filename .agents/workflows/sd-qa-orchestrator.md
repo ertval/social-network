@@ -20,12 +20,12 @@ It features:
 
 ```mermaid
 flowchart TD
-    Init["Phase 0: Pre-Flight, Allowlist & Workspace Check"] --> Discovery["Phase 1: Discover Next Unblocked SD-QA Ticket<br>(ticket-tracker.md + durable session-state.md guard)"]
+    Init["Phase 0: Pre-Flight, Allowlist & Open PR Integration<br>(Pull open PRs into ordered base)"] --> Discovery["Phase 1: Discover Next Unblocked SD-QA Ticket<br>(ticket-tracker.md + durable session-state.md guard)"]
     
     Discovery --> CheckQueue{"Unblocked Ticket Found?"}
     CheckQueue -- No / All Done --> Done(["All SD-QA Work Completed 🎉"])
     
-    CheckQueue -- Yes --> Branch["Phase 2: Provision Branch (Idempotent)<br><code>&lt;username&gt;/&lt;ticket&gt;-&lt;detail&gt;</code>"]
+    CheckQueue -- Yes --> Branch["Phase 2: Provision Branch from Current Base<br><code>&lt;username&gt;/&lt;ticket&gt;-&lt;detail&gt;</code>"]
     Branch --> SubGrill["Phase 3: Run USER GRILL SESSION Subagent<br>(Clarify Ambiguity, Edge Cases & Decisions)"]
     SubGrill --> SubResearch["Phase 4: Spawn RESEARCH Subagent<br>(Spec + Codebase Context + TDD Plan)"]
     SubResearch --> SubImpl["Phase 5: Spawn IMPLEMENT Subagent<br>(TDD Vertical Red→Green→Refactor + Surgical Commits)"]
@@ -46,7 +46,7 @@ flowchart TD
     Rollback --> Discovery
     
     ReviewVerdict -- "PASS" --> Publish["Phase 7: Push & Create PR via 'tea'<br>(Embed Gate Evidence & Assign Reviewers, Fail-Stop)"]
-    Publish --> UpdateTracker["Phase 8: Atomic Documentation & Tracker Sync<br>(Commit & Push on Feature Branch Before Checkout Main)"]
+    Publish --> UpdateTracker["Phase 8: Atomic Documentation & Tracker Sync<br>(Commit & Push on Feature Branch, Retain Base for Next Ticket)"]
     UpdateTracker --> Discovery
 ```
 
@@ -79,9 +79,24 @@ flowchart TD
    OTHER_DEVS=$(echo "$ALL_DEVS" | tr ',' '\n' | grep -v "^${GITEA_USER}$" | tr '\n' ',' | sed 's/,$//')
    ```
    *Note*: the reviewer set always excludes the PR author (5 devs − 1 = 4 reviewers).
-4. **Ensure Clean Base on `main`** (retry transient network failures):
+4. **Assemble Cumulative Base from Open PRs** (pull `main` then fetch & integrate all active open PRs in order):
    ```bash
+   # Update main
    for i in 1 2 3; do git checkout main && git pull origin main && break || { echo "retry $i/3..."; sleep $((2**i)); }; done
+
+   # Discover open PRs and pull/merge them into the local base in creation/index order
+   # so subsequent tickets have access to all prerequisite vertical slices, schemas, and test suites.
+   OPEN_PR_BRANCHES=$(tea pulls list --fields index,head --state open --output simple 2>/dev/null | sort -n -k1 | awk '{print $2}')
+   for pr_branch in ${OPEN_PR_BRANCHES}; do
+     if [ -n "${pr_branch}" ] && [ "${pr_branch}" != "main" ]; then
+       echo "Integrating open PR branch: ${pr_branch}"
+       git fetch origin "${pr_branch}:${pr_branch}" 2>/dev/null || git fetch origin "${pr_branch}"
+       git merge "origin/${pr_branch}" --no-edit 2>/dev/null || {
+         echo "Note: merge conflict integrating ${pr_branch}, aborting merge and continuing with current HEAD"
+         git merge --abort 2>/dev/null || true
+       }
+     fi
+   done
    ```
 
 ---
@@ -103,19 +118,22 @@ The Orchestrator inspects `docs/sprints/ticket-tracker.md` to identify the next 
 
 ---
 
-### Phase 2: Provision Feature Branch (Idempotent)
-Create and switch to a branch conforming to `internal/gates/gate_branch.go`:
+### Phase 2: Provision Feature Branch from Current Base (Idempotent)
+Create and switch to a branch conforming to `internal/gates/gate_branch.go`, branching off the current cumulative working base:
 ```bash
 BRANCH_NAME="${GITEA_USER}/${TICKET_ID}-${DETAIL}"
 
-# Idempotency check: checkout existing or create new
+# Idempotency check: checkout existing or create new from current base
 if git show-ref --verify --quiet "refs/heads/${BRANCH_NAME}"; then
   git checkout "${BRANCH_NAME}"
   # Stale-local-branch sync: fast-forward a leftover local branch to origin.
   # Non-fatal (|| true): a missing remote branch must not block provisioning.
   git pull --ff-only origin "${BRANCH_NAME}" 2>/dev/null || true
 else
-  git checkout -b "${BRANCH_NAME}" main
+  # Base the new ticket branch directly on the current branch (or cumulative open PR base)
+  # to retain all unmerged prerequisite slices, test suites, and schema migrations.
+  CURRENT_REF=$(git rev-parse --abbrev-ref HEAD)
+  git checkout -b "${BRANCH_NAME}" "${CURRENT_REF}"
 fi
 ```
 *Regex Rule*: `^(epapamic|ekaramet|dkotsi|geoikonomou|smichail)/(S[0-9]+-[A-Z]+-[0-9]+|[0-9]+)-[a-z0-9-]{2,}$`
@@ -398,9 +416,12 @@ Once `make gates` Overall `PASS` (no FAIL, SKIPs allowed) and review report `PAS
    git commit -m "docs(tracker): [{{TICKET_ID}}] sync tracker and reconcile docs"
    git push origin "${BRANCH_NAME}"
    ```
-5. **Return to Base** (only now — the working tree is clean, so `checkout main` cannot strand or destroy doc edits, with retry):
+5. **Retain Current Branch as Working Base for Next Ticket**:
    ```bash
-   for i in 1 2 3; do git checkout main && git pull origin main && break || sleep $((2**i)); done
+   # Keep the working tree on the freshly committed & pushed feature branch.
+   # The next ticket in Phase 1 & 2 will branch directly off this state (or cumulative base),
+   # preserving all completed vertical slices, test suites, and schema migrations without waiting for PR merge.
+   echo "Ticket {{TICKET_ID}} completed. Branch ${BRANCH_NAME} will serve as base for next ticket."
    ```
 6. Loop back to **Phase 1** to discover and execute the next unblocked SD-QA ticket.
 
@@ -413,7 +434,7 @@ Once `make gates` Overall `PASS` (no FAIL, SKIPs allowed) and review report `PAS
 - [ ] Fail-fast deterministic gatekeeper confirms Overall `PASS` (`make gates` with SKIPs allowed — `scope-drift` informational, never require `14/14` literal) and gate JSON translated via `parse-gate-defects.mjs` to typed defect payloads.
 - [ ] Adversarial two-axis semantic review reports `PASS` (Axis 1 semantic-only, no re-litigation of deterministic PASS; bounded diff; every defect has `Evidence` + executed `Reproduction`; schema-validated).
 - [ ] PR created idempotently via `tea` with machine evidence and team reviewers assigned.
-- [ ] Documentation, ADRs, and `docs/sprints/ticket-tracker.md` atomically updated and synced (docs committed & pushed on the feature branch before `checkout main`).
+- [ ] Documentation, ADRs, and `docs/sprints/ticket-tracker.md` atomically updated and synced (docs committed & pushed on the feature branch before branching to the next ticket).
 - [ ] Ephemeral scratchpad files archived cleanly.
 - [ ] Session termination guard honored: durable `.agents/state/session-state.md` (OUTSIDE `.agents/scratch/`) tracks attempted tickets + the per-hop decision log, and already-attempted tickets are skipped in Phase 1; decision log survives quarantine clean.
 - [ ] Cross-iteration defect convergence check performed: no recurring defect with the same `Location` ±5 lines + same `Failure Type`, and defect count non-increasing (trip if `|iterN| >= |iterN-1|`).
