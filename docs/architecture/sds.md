@@ -595,7 +595,7 @@ Real-time interactions are controlled by a WebSocket Hub located in `internal/co
 
 ### 4.2 Follow-Gated Messaging (Per-Message Authorization)
 
-WebSocket handshake validates **auth + origin only** (`internal/core/server/ws.go:44` — `GetUserIDFromContext` 401, `CheckOrigin` against `ALLOWED_ORIGINS`). Follow connectivity is **not** checked at handshake; it is enforced **per message** via `internal/chat/commands/message_gate.go:33` (`AreConnected` both directions + `IsPrivate`):
+WebSocket handshake validates **auth + origin only** (`internal/core/server/ws.go:44` — `GetUserIDFromContext` 401, `CheckOrigin` against `CORS_ORIGIN`). Follow connectivity is **not** checked at handshake; it is enforced **per message** via `internal/chat/commands/message_gate.go:33` (`AreConnected` both directions + `IsPrivate`):
 
 - `internal/chat/chat.go:72` defines narrow `FollowChecker`/`UserPrivacyChecker` interfaces
 - `internal/bootstrap/realtime_init.go:33` wires `FollowAdapter{AreConnectedFn: followStore.AreConnected}` and `PrivacyAdapter{IsPrivateFn: userStore.IsPrivate}` into `NewMessageGate`

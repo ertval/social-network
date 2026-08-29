@@ -31,7 +31,7 @@ const (
 
 var (
 	ErrLegacyEnvVar         = errors.New("legacy environment variable detected")
-	ErrMissingServerHost    = errors.New("missing HOST in config")
+	ErrMissingServerHost    = errors.New("missing required HOST (or SERVER_HOST) environment variable")
 	ErrServerPortNotInteger = errors.New("invalid PORT: must be integer")
 	ErrInvalidPort          = errors.New("invalid PORT: must be between 1 and 65535")
 )

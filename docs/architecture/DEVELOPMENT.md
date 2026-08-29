@@ -299,3 +299,22 @@ For migrating legacy endpoints, follow the Strangler Fig approach:
 4. Swap routing in `bootstrap.go` (one-line change).
 5. Monitor via tests + manual smoke (confidence window).
 6. Delete old code only after full verification.
+
+---
+
+## 🌍 Environment Variables (12-Factor)
+
+The following core variables are required or recommended in your `.env` file to match the twelve-factor configuration standard:
+
+| Variable | Default / Example | Description |
+|---|---|---|
+| `HOST` | `0.0.0.0` | The host interface to bind the backend server to. |
+| `PORT` | `8080` | The port for the backend server to listen on. |
+| `DATABASE_DRIVER` | `sqlite3` | The database driver to use. |
+| `DATABASE_DSN` | `db/data/forum.db?...`| Database connection string (must include WAL & busy_timeout pragmas). |
+| `CORS_ORIGIN` | `http://localhost:3001` | Comma-separated list of allowed frontend origins for CORS and WS. |
+| `SESSION_SECRET` | (empty) | Secret key for signing session cookies. |
+| `REDIS_URL` | (empty) | Redis URL (if using Redis cache). |
+| `RABBITMQ_URL` | (empty) | RabbitMQ URL (if using remote event bus). |
+| `TLS_CERT_FILE` | (empty) | Path to TLS certificate. |
+| `TLS_KEY_FILE` | (empty) | Path to TLS private key. |

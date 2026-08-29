@@ -270,3 +270,22 @@ Install: `make setup-hooks`. Bypass: `--no-verify`.
 ## 8. Requirements Verification
 
 The project's requirements checklist is maintained in [`docs/requirements/audit.md`](../requirements/audit.md). All architectural decisions and feature implementations must satisfy the conditions defined there. Sprint 6 automation tickets (S6-SD-25, S6-SD-34) implement test suites mapped directly to audit.md questions. See also the [progressive disclosure chain](../sprints/general-instructions.md#linear-progressive-disclosure-navigation-chain) (Stage 7).
+
+---
+
+## 9. Environment Variables (12-Factor)
+
+The following core variables are required or recommended in your `.env` file to match the twelve-factor configuration standard:
+
+| Variable | Default / Example | Description |
+|---|---|---|
+| `HOST` | `0.0.0.0` | The host interface to bind the backend server to. |
+| `PORT` | `8080` | The port for the backend server to listen on. |
+| `DATABASE_DRIVER` | `sqlite3` | The database driver to use. |
+| `DATABASE_DSN` | `db/data/forum.db?...`| Database connection string (must include WAL & busy_timeout pragmas). |
+| `CORS_ORIGIN` | `http://localhost:3001` | Comma-separated list of allowed frontend origins for CORS and WS. |
+| `SESSION_SECRET` | (empty) | Secret key for signing session cookies. |
+| `REDIS_URL` | (empty) | Redis URL (if using Redis cache). |
+| `RABBITMQ_URL` | (empty) | RabbitMQ URL (if using remote event bus). |
+| `TLS_CERT_FILE` | (empty) | Path to TLS certificate. |
+| `TLS_KEY_FILE` | (empty) | Path to TLS private key. |

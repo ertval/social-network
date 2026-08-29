@@ -57,7 +57,11 @@ ENV HOST=0.0.0.0 \
     DATABASE_DSN="db/data/forum.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000" \
     DATABASE_MIGRATE_ON_START=true \
     DATABASE_SEED_ON_START=false \
-    DATABASE_MAX_OPEN_CONNS=1
+    DATABASE_MAX_OPEN_CONNS=1 \
+    CORS_ORIGIN="http://localhost:3000,http://localhost:3001,http://localhost:8080" \
+    SESSION_SECRET="" \
+    REDIS_URL="" \
+    RABBITMQ_URL=""
 
 # Expose port
 EXPOSE 8080

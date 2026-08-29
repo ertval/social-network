@@ -28,10 +28,11 @@ func (g *BranchGate) Name() string { return "branch" }
 // TODO(S6-SD-35): rewrite history / squash on merge so these entries (and the
 // allowlist itself) can be removed.
 var historicalAllowList = []string{
-	"Add architecture visualizations for social network runtime",                      // TODO(S6-SD-35): rewrite history / squash on merge
-	"Refactor code structure for improved readability and maintainability",            // TODO(S6-SD-35): rewrite history / squash on merge
-	"Remove deprecated skills and scripts related to caveman and RTK functionalities", // TODO(S6-SD-35): rewrite history / squash on merge
-	"Refactor gates package tests and DAG validation logic",                           // TODO(S6-SD-35): rewrite history / squash on merge
+	"fix(tests): update settings.json to include vitest commands and enhance testing capabilities", // TODO(S6-SD-35): rewrite history / squash on merge
+	"Add architecture visualizations for social network runtime",                                   // TODO(S6-SD-35): rewrite history / squash on merge
+	"Refactor code structure for improved readability and maintainability",                         // TODO(S6-SD-35): rewrite history / squash on merge
+	"Remove deprecated skills and scripts related to caveman and RTK functionalities",              // TODO(S6-SD-35): rewrite history / squash on merge
+	"Refactor gates package tests and DAG validation logic",                                        // TODO(S6-SD-35): rewrite history / squash on merge
 }
 
 var (

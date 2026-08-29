@@ -5,7 +5,11 @@ set -a
 source .env
 set +a
 
-if [ -f "$SERVER_TLS_CERT_FILE" ] && [ -f "$SERVER_TLS_KEY_FILE" ]; then
+CERT_FILE="${TLS_CERT_FILE:-${SERVER_TLS_CERT_FILE:-certs/server.crt}}"
+KEY_FILE="${TLS_KEY_FILE:-${SERVER_TLS_KEY_FILE:-certs/server.key}}"
+HOST_NAME="${HOST:-${SERVER_HOST:-localhost}}"
+
+if [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ]; then
   echo "Certs already exist, skipping"
   exit 0
 fi
@@ -15,8 +19,8 @@ openssl req -x509 \
   -newkey rsa:4096 \
   -sha256 \
   -nodes \
-  -keyout "$SERVER_TLS_KEY_FILE" \
-  -out "$SERVER_TLS_CERT_FILE" \
-  -days 825 -subj "/CN=${SERVER_HOST}" \
-  -addext "subjectAltName=DNS:${SERVER_HOST},DNS:forum"
+  -keyout "$KEY_FILE" \
+  -out "$CERT_FILE" \
+  -days 825 -subj "/CN=${HOST_NAME}" \
+  -addext "subjectAltName=DNS:${HOST_NAME},DNS:forum"
 echo "Certificate generated successfully."

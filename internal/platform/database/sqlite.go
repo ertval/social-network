@@ -46,6 +46,11 @@ func newSQLite(cfg Config) (DB, error) {
 		return nil, fmt.Errorf("sqlite open: %w", err)
 	}
 
+	// db.SetMaxOpenConns(1) is strictly enforced per SQLite WAL concurrency rules
+	// even if MaxOpenConns is set in config.
+	if cfg.MaxOpenConns != 1 && cfg.MaxOpenConns != 0 {
+		fmt.Printf("DEBUG: MaxOpenConns=%d ignored; SQLite WAL strictly enforces SetMaxOpenConns(1)\n", cfg.MaxOpenConns)
+	}
 	db.SetMaxOpenConns(1)
 
 	if _, err := db.ExecContext(context.Background(), "PRAGMA journal_mode=WAL"); err != nil {
