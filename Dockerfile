@@ -49,14 +49,15 @@ RUN mkdir -p /app/db/data /app/uploads && \
 USER appuser
 
 # Set default environment variables
-ENV SERVER_HOST=0.0.0.0 \
-    SERVER_PORT=8080 \
-    SERVER_ENVIRONMENT=production \
-    SERVER_API_CONTEXT_V1=/api/v1 \
-    DB_DRIVER=sqlite3 \
-    DB_PATH=db/data/forum.db \
-    DB_MIGRATE_ON_START=true \
-    DB_SEED_ON_START=false
+ENV HOST=0.0.0.0 \
+    PORT=8080 \
+    ENVIRONMENT=production \
+    API_CONTEXT=/api/v1 \
+    DATABASE_DRIVER=sqlite3 \
+    DATABASE_DSN="db/data/forum.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000" \
+    DATABASE_MIGRATE_ON_START=true \
+    DATABASE_SEED_ON_START=false \
+    DATABASE_MAX_OPEN_CONNS=1
 
 # Expose port
 EXPOSE 8080
