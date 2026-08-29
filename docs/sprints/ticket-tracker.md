@@ -329,6 +329,7 @@ For step-by-step ticket instructions, see individual sprint files:
 - [x] **S6-SD-27:** Health Check Endpoints
 - [x] **S6-SD-28:** Graceful Server Shutdowns
 - [ ] **S6-SD-29:** Twelve-Factor Configurations Mappings
+- [x] **S6-SD-29:** Twelve-Factor Configurations Mappings
 - [ ] **S6-SD-30:** Docker Smoke Verification Script
 - [ ] **S6-SD-31:** Full E2E Test Suite *(Note: Go integration test covered; browser Playwright suite planned)*
 - [ ] **S6-SD-32:** Accessibility (a11y) Audit

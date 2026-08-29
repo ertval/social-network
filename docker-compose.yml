@@ -6,39 +6,41 @@ services:
     container_name: forum-backend
     restart: unless-stopped
     ports:
-      - "8080:8080"  # Backend API
+      - "8080:8080" # Backend API
     environment:
       # Server Configuration
-      SERVER_HOST: 0.0.0.0
-      SERVER_PORT: 8080
-      SERVER_ENVIRONMENT: development
-      SERVER_API_CONTEXT_V1: /api/v1
+      HOST: 0.0.0.0
+      PORT: 8080
+      ENVIRONMENT: development
+      API_CONTEXT: /api/v1
       SERVER_READ_TIMEOUT: 10
       SERVER_WRITE_TIMEOUT: 20
       SERVER_IDLE_TIMEOUT: 30
-      SERVER_TLS_CERT_FILE: ""
-      SERVER_TLS_KEY_FILE: ""
-      
+      TLS_CERT_FILE: ""
+      TLS_KEY_FILE: ""
+
       # Database Configuration
-      DB_DRIVER: sqlite3
-      DB_PATH: db/data/forum.db
-      DB_MIGRATE_ON_START: "true"
-      DB_SEED_ON_START: "true"
-      DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"
-      
-      # Session Configuration
+      DATABASE_DRIVER: sqlite3
+      DATABASE_DSN: "db/data/forum.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"
+      DATABASE_MIGRATE_ON_START: "true"
+      DATABASE_SEED_ON_START: "true"
+      DATABASE_MAX_OPEN_CONNS: 1
+
+      # Session & Security
+      SESSION_SECRET: dev_secret_for_local_compose_deployment
       SESSION_SECURE_COOKIE: "true"
-      SESSION_COOKIE_SAME_SITE: Lax
-      
+      SESSION_SAMESITE: Lax
+
       # Rate Limiting
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_REQUESTS: 100
       RATE_LIMIT_WINDOW_SECONDS: 60
 
       # CORS — allow the Next.js frontend origin
-      ALLOWED_ORIGINS: http://localhost:3001,http://localhost:8080
+      CORS_ORIGIN: http://localhost:3001,http://localhost:8080
 
       # Message broker (eventbus) inside the compose network
+      RABBITMQ_URL: amqp://guest:guest@broker:5672/
       NOTIFICATIONS_BROKER_URL: broker:5672
 
       # OAuth (optional - add your credentials)
@@ -53,20 +55,20 @@ services:
       GOOGLE_SCOPES: https://www.googleapis.com/auth/userinfo.profile,https://www.googleapis.com/auth/userinfo.email
       GOOGLE_TOKEN_URL: https://oauth2.googleapis.com/token
       FRONTEND_GOOGLE_CALLBACK_URL: http://localhost:3001/auth/callback
-    
+
     volumes:
       # Persistent database storage
       - forum-db:/app/db/data
       # User-uploaded files
       - forum-uploads:/app/uploads
-    
+
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/health"]
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/health" ]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
-    
+
     depends_on:
       broker:
         condition: service_started
@@ -84,14 +86,14 @@ services:
     container_name: forum-frontend
     restart: unless-stopped
     ports:
-      - "3001:3001"  # Next.js frontend
+      - "3001:3001" # Next.js frontend
     environment:
       BACKEND_ORIGIN: http://forum:8080
       NOTIFICATIONS_ORIGIN: http://notifications:8081
       NEXT_PUBLIC_NOTIFICATIONS_ORIGIN: http://localhost:8081
       SESSION_SECURE_COOKIE: "true"
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/"]
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/" ]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -116,7 +118,7 @@ services:
     container_name: forum-notifications
     restart: unless-stopped
     ports:
-      - "8081:8081"  # Notifications API + SSE stream
+      - "8081:8081" # Notifications API + SSE stream
     environment:
       # Where the service verifies session cookies against the backend.
       NOTIFICATIONS_BACKEND_URL: http://forum:8080/api/v1
@@ -128,7 +130,7 @@ services:
     volumes:
       - notifications-db:/app/db/data
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/healthz"]
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/healthz" ]
       interval: 30s
       timeout: 5s
       retries: 3
