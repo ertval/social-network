@@ -151,12 +151,19 @@ func (g *StackGate) checkDatabase(envPath string) (string, error) {
 
 	switch dbDriver {
 	case "sqlite3", "sqlite":
-		dbPragma := envVars["DB_PRAGMA"]
-		if !strings.Contains(dbPragma, "_journal_mode=WAL") {
-			return "", errors.New("SQLite journal mode is not set to WAL (missing _journal_mode=WAL in DB_PRAGMA inside .env)")
+		pragmaSources := envVars["DB_PRAGMA"]
+		for _, key := range []string{"DB_DSN", "DATABASE_DSN"} {
+			if val := envVars[key]; val != "" {
+				pragmaSources = strings.Join([]string{pragmaSources, val}, " ")
+			}
 		}
-		if !strings.Contains(dbPragma, "_busy_timeout=5000") {
-			return "", errors.New("SQLite busy timeout is not configured (missing _busy_timeout=5000 in DB_PRAGMA inside .env)")
+		normalized := strings.ToUpper(pragmaSources)
+
+		if !strings.Contains(normalized, "_JOURNAL_MODE=WAL") {
+			return "", errors.New("SQLite journal mode is not set to WAL (missing _journal_mode=WAL in DB_PRAGMA/DSN inside .env)")
+		}
+		if !strings.Contains(normalized, "_BUSY_TIMEOUT=5000") {
+			return "", errors.New("SQLite busy timeout is not configured (missing _busy_timeout=5000 in DB_PRAGMA/DSN inside .env)")
 		}
 		return "SQLite (WAL & busy_timeout=5000)", nil
 	case "postgres", "postgresql":

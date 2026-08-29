@@ -104,7 +104,7 @@ func TestCreateGroupPostComment_WithValidImage(t *testing.T) {
 	if !store.uploaded {
 		t.Error("expected image to be uploaded")
 	}
-	if c != nil && c.ImagePath == "" {
+	if c.ImagePath == "" {
 		t.Error("expected ImagePath to be set")
 	}
 	if store.gotPath != "pic.png" {
