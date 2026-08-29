@@ -161,14 +161,14 @@
 * **Dependencies:** S6-SD-22
 * **Description:** Implement a specific automated verification script/runner that executes scenarios mapping directly to the questions checklist in `docs/requirements/audit.md`. This is a verification/testing ticket ensuring audit compliance — every question in audit.md must have a passing automated test.
 * **Detailed Steps:**
-  1. Create a specialized integration suite under `internal/bootstrap/audit_compliance_test.go`. This is a compliance verification suite, not feature development.
+  1. Create a specialized integration suite under `internal/bootstrap/audit_compliance_*_test.go` (one top-level `TestAuditCompliance_<Domain>` test per domain; no aggregate wrapper test — see the `TestNoTestFunctionWrappers` guard). This is a compliance verification suite, not feature development.
   2. Implement tests mapping to each query in `audit.md`:
      - Test wrong passwords logging attempts (Q: "Did the application correctly detect and respond to the incorrect login details?")
      - Test duplicate registration blocks (Q: "Did the app detect if the email/user is already present in the database?")
      - Test profile visibility lock (Q: "Are you prevented from seeing a non-followed user private profile?")
      - Test chat relationship check blocks (Q: "Can you confirm that it was not possible to create a chat between these two users?")
      - Test WebSocket real-time delivery constraints.
-* **Verification:** Running `go test -v ./internal/bootstrap -run=TestAuditCompliance` executes and passes all test scenarios.
+ * **Verification:** Running `go test -v ./internal/bootstrap -run='^TestAuditCompliance_'` executes and passes all test scenarios. Each domain scenario (`TestAuditCompliance_Auth`, `_FollowersAndProfile`, `_PostsAndComments`, `_GroupsAndEvents`, `_Chat`, `_Notifications`) is a standalone top-level test and must not be re-invoked from a wrapper test (guard: `TestNoTestFunctionWrappers`).
 
 ---
 

@@ -90,11 +90,13 @@ go run cmd/gates/main.go --gate=boundaries
 
 By default, the runner prints a color-coded summary with emoji indicators:
 
-- ✅ Green bold gate name + dimmed detail message
-- ❌ Red bold gate name + error details
+- ✅ Green bold gate name + dimmed detail message + measured duration (e.g. `(27.5s)`)
+- ❌ Red bold gate name + error details + measured duration
 - ⏭️ Yellow bold gate name + skip reason
 
 After all gates, a footer shows pass/fail/skip tally and overall result.
+
+The runner records each gate's wall-clock duration (`Result.DurationMs`) for profiling; it is rendered as a suffix in text output and emitted as `duration_ms` (omitted when zero) in the `--json` report.
 
 ANSI colors auto-disable when `NO_COLOR` env var is set or output piped (emojis replaced with `[PASS]`/`[FAIL]`/`[SKIP]` text badges).
 

@@ -208,13 +208,26 @@ func highlightStatus(msg string, _ func(string) string) string {
 	return b.String()
 }
 
+// durationSuffix renders the gate's measured wall-clock duration as a
+// "(12.3s)" suffix; empty when the runner did not record one.
+func durationSuffix(ms int64) string {
+	if ms <= 0 {
+		return ""
+	}
+	return fmt.Sprintf(" (%.1fs)", float64(ms)/1000)
+}
+
 func printResult(result gates.Result) {
 	status := result.Status
 	icon := iconFor(status)
 	col := colorFor(status)
 	display := highlightStatus(result.Message, col)
+	duration := ""
+	if s := durationSuffix(result.DurationMs); s != "" {
+		duration = dim(s)
+	}
 
-	fmt.Printf("  %s %-20s %s\n", icon, col(bold(result.Gate)), display)
+	fmt.Printf("  %s %-20s %s%s\n", icon, col(bold(result.Gate)), display, duration)
 }
 
 func printSummary(report gates.Report) {
@@ -275,7 +288,7 @@ func statusIconPlain(status string) string {
 func plainMessage(result gates.Result) string {
 	icon := statusIconPlain(result.Status)
 	display := highlightStatus(result.Message, nil)
-	return fmt.Sprintf("  %s %-20s %s", icon, result.Gate, display)
+	return fmt.Sprintf("  %s %-20s %s%s", icon, result.Gate, display, durationSuffix(result.DurationMs))
 }
 
 func plainHeader() string {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRunnerRunAll(t *testing.T) {
@@ -71,5 +72,43 @@ func TestRunnerOnResult(t *testing.T) {
 	}
 	if calledWith.Gate != "stack" {
 		t.Errorf("expected callback with gate stack, got %s", calledWith.Gate)
+	}
+}
+
+// fakeTimedGate is a gate whose Run takes a deterministic, measurable amount
+// of time, used to assert the runner records per-gate durations.
+type fakeTimedGate struct {
+	delay time.Duration
+}
+
+func (g *fakeTimedGate) Name() string { return "fake-timed" }
+
+func (g *fakeTimedGate) Run() Result {
+	time.Sleep(g.delay)
+	return Result{Gate: g.Name(), Status: "PASS", Message: "ok"}
+}
+
+// TestRunnerRecordsDuration pins the per-gate timing instrumentation: both
+// RunAll and RunOne must report a nonzero wall-clock duration for a gate that
+// measurably blocks.
+func TestRunnerRecordsDuration(t *testing.T) {
+	gate := &fakeTimedGate{delay: 20 * time.Millisecond}
+
+	runner := NewRunner()
+	runner.Register(gate)
+	report := runner.RunAll()
+	if len(report.Gates) != 1 {
+		t.Fatalf("expected 1 gate result, got %d", len(report.Gates))
+	}
+	if report.Gates[0].DurationMs < 10 {
+		t.Errorf("expected RunAll to record duration >=10ms, got %dms", report.Gates[0].DurationMs)
+	}
+
+	single, err := runner.RunOne("fake-timed")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if single.DurationMs < 10 {
+		t.Errorf("expected RunOne to record duration >=10ms, got %dms", single.DurationMs)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"time"
 )
 
 // ExecCommand is the function used to create exec.Cmd instances.
@@ -35,6 +36,10 @@ type Result struct {
 	Gate    string `json:"gate"`
 	Status  string `json:"status"` // PASS, FAIL, SKIP
 	Message string `json:"message"`
+	// DurationMs is the gate's wall-clock execution time, recorded by the
+	// runner for profiling. Zero for results built outside the runner
+	// (e.g. hand-constructed in tests).
+	DurationMs int64 `json:"duration_ms,omitempty"`
 }
 
 // Report is the aggregated output of all gates.
@@ -59,11 +64,19 @@ func (r *Runner) Register(g Gate) {
 	r.gates = append(r.gates, g)
 }
 
+// timed executes a gate and records its wall-clock duration in the result.
+func timed(g Gate) Result {
+	start := time.Now()
+	result := g.Run()
+	result.DurationMs = time.Since(start).Milliseconds()
+	return result
+}
+
 // RunAll executes all registered gates and returns a report.
 func (r *Runner) RunAll() Report {
 	report := Report{Overall: "PASS"}
 	for _, g := range r.gates {
-		result := g.Run()
+		result := timed(g)
 		if result.Status == "FAIL" {
 			report.Overall = "FAIL"
 		}
@@ -79,7 +92,7 @@ func (r *Runner) RunAll() Report {
 func (r *Runner) RunOne(name string) (Result, error) {
 	for _, g := range r.gates {
 		if g.Name() == name {
-			return g.Run(), nil
+			return timed(g), nil
 		}
 	}
 	return Result{}, fmt.Errorf("gate %q not found", name)

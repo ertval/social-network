@@ -15,6 +15,8 @@ import (
 // - Creating comments with JPG, PNG, and GIF attachments.
 // - Voting on posts.
 func TestAuditCompliance_PostsAndComments(t *testing.T) {
+	t.Parallel()
+
 	env := setupAuditEnv(t)
 	ts := time.Now().UnixNano()
 

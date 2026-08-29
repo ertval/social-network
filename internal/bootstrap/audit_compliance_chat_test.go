@@ -19,6 +19,8 @@ import (
 // - Real-time group chat broadcast to all group members.
 // - WebSocket resilience against malformed envelopes and bad payloads.
 func TestAuditCompliance_Chat(t *testing.T) {
+	t.Parallel()
+
 	env := setupAuditEnv(t)
 	ts := time.Now().UnixNano()
 

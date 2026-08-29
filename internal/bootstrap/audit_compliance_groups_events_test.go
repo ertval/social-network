@@ -14,6 +14,8 @@ import (
 // - Group posts and comments with multi-format image attachments (PNG, JPG).
 // - Group events with custom options ("Going", "Maybe", "Not Going") and RSVP responses.
 func TestAuditCompliance_GroupsAndEvents(t *testing.T) {
+	t.Parallel()
+
 	env := setupAuditEnv(t)
 	ts := time.Now().UnixNano()
 

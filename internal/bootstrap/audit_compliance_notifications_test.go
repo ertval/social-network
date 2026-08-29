@@ -14,6 +14,8 @@ import (
 // - Group join request notification event publication.
 // - Group event created notification broadcast to group members.
 func TestAuditCompliance_Notifications(t *testing.T) {
+	t.Parallel()
+
 	env := setupAuditEnv(t)
 	ts := time.Now().UnixNano()
 

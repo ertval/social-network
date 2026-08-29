@@ -14,6 +14,8 @@ import (
 // - Switching between public and private profile.
 // - Unfollowing a user and immediate severance of access.
 func TestAuditCompliance_FollowersAndProfile(t *testing.T) {
+	t.Parallel()
+
 	env := setupAuditEnv(t)
 	ts := time.Now().UnixNano()
 

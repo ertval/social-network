@@ -13,6 +13,8 @@ import (
 // - Rejection of wrong password or unknown user login.
 // - Multi-browser session isolation (Guest, User A, User B maintain independent non-interfering state).
 func TestAuditCompliance_Auth(t *testing.T) {
+	t.Parallel()
+
 	env := setupAuditEnv(t)
 	ts := time.Now().UnixNano()
 
