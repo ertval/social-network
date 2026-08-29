@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -29,9 +30,21 @@ const (
 )
 
 var (
-	ErrMissingServerHost    = errors.New("missing SERVER_HOST in config")
-	ErrServerPortNotInteger = errors.New("invalid SERVER_PORT: must be integer")
+	ErrLegacyEnvVar         = errors.New("legacy environment variable detected")
+	ErrMissingServerHost    = errors.New("missing HOST in config")
+	ErrServerPortNotInteger = errors.New("invalid PORT: must be integer")
+	ErrInvalidPort          = errors.New("invalid PORT: must be between 1 and 65535")
 )
+
+var legacyEnvVars = []string{
+	"SERVER_PORT",
+	"SERVER_HOST",
+	"CLIENT_HOST",
+	"CLIENT_PORT",
+	"DB_PATH",
+	"DB_DRIVER",
+	"DB_PRAGMA",
+}
 
 type ServerConfig struct {
 	OAuth          OAuthConfig
@@ -49,6 +62,9 @@ type ServerConfig struct {
 	IdleTimeout    time.Duration
 	RateLimit      RateLimitConfig
 	AllowedOrigins []string
+	SessionSecret  string
+	RedisURL       string
+	RabbitMQURL    string
 }
 
 type RateLimitConfig struct {
@@ -80,13 +96,16 @@ type GoogleOAuthConfig struct {
 	TokenURL            string
 	Scopes              []string
 }
+
 type DatabaseConfig struct {
 	Driver         string
 	Path           string
 	Pragma         string
+	DSN            string
 	MigrateOnStart bool
 	SeedOnStart    bool
 	OpenConn       int
+	MaxOpenConns   int
 }
 
 type SessionManagerConfig struct {
@@ -125,23 +144,57 @@ func LoadConfig() (*ServerConfig, error) {
 	envFile, _ := os.ReadFile(resolver.GetPath(".env"))
 	envMap := helpers.ParseEnv(string(envFile))
 
+	// Strict rejection of legacy environment variables
+	for _, legacyKey := range legacyEnvVars {
+		if val, exists := os.LookupEnv(legacyKey); exists && strings.TrimSpace(val) != "" {
+			return nil, fmt.Errorf("%w: %s is deprecated, please use standard 12-factor environment variables", ErrLegacyEnvVar, legacyKey)
+		}
+		if val, exists := envMap[legacyKey]; exists && strings.TrimSpace(val) != "" {
+			return nil, fmt.Errorf("%w: %s is deprecated, please use standard 12-factor environment variables", ErrLegacyEnvVar, legacyKey)
+		}
+	}
+
+	dsn := helpers.GetEnv("DATABASE_DSN", envMap, "db/data/forum.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
+	dbPath := dsn
+	dbPragma := ""
+	if idx := strings.Index(dsn, "?"); idx != -1 {
+		dbPath = dsn[:idx]
+		dbPragma = dsn[idx+1:]
+	}
+
+	maxOpenConns := helpers.GetEnvInt("DATABASE_MAX_OPEN_CONNS", envMap, 1)
+	if maxOpenConns <= 0 {
+		maxOpenConns = helpers.GetEnvInt("DB_OPEN_CONN", envMap, 1)
+	}
+
+	corsOrigin := helpers.GetEnv("CORS_ORIGIN", envMap, "")
+	if corsOrigin == "" {
+		corsOrigin = helpers.GetEnv("ALLOWED_ORIGINS", envMap, "http://localhost:3001,http://localhost:3000,http://localhost:8080")
+	}
+
 	cfg := &ServerConfig{
-		Host:         helpers.GetEnv("SERVER_HOST", envMap, "localhost"),
-		Port:         helpers.GetEnv("SERVER_PORT", envMap, "8080"),
-		Environment:  helpers.GetEnv("SERVER_ENVIRONMENT", envMap, "development"),
-		APIContext:   helpers.GetEnv("API_CONTEXT", envMap, "/api/v1"),
-		TLSCertFile:  helpers.GetEnv("SERVER_TLS_CERT_FILE", envMap, ""),
-		TLSKeyFile:   helpers.GetEnv("SERVER_TLS_KEY_FILE", envMap, ""),
-		ReadTimeout:  helpers.GetEnvDuration("SERVER_READ_TIMEOUT", envMap, readTimeout),
-		WriteTimeout: helpers.GetEnvDuration("SERVER_WRITE_TIMEOUT", envMap, writeTimeout),
-		IdleTimeout:  helpers.GetEnvDuration("SERVER_IDLE_TIMEOUT", envMap, idleTimeout),
+		Host:           helpers.GetEnv("HOST", envMap, "0.0.0.0"),
+		Port:           helpers.GetEnv("PORT", envMap, "8080"),
+		Environment:    helpers.GetEnv("ENVIRONMENT", envMap, helpers.GetEnv("SERVER_ENVIRONMENT", envMap, "development")),
+		APIContext:     helpers.GetEnv("API_CONTEXT", envMap, helpers.GetEnv("SERVER_API_CONTEXT_V1", envMap, "/api/v1")),
+		TLSCertFile:    helpers.GetEnv("TLS_CERT_FILE", envMap, helpers.GetEnv("SERVER_TLS_CERT_FILE", envMap, "")),
+		TLSKeyFile:     helpers.GetEnv("TLS_KEY_FILE", envMap, helpers.GetEnv("SERVER_TLS_KEY_FILE", envMap, "")),
+		ReadTimeout:    helpers.GetEnvDuration("SERVER_READ_TIMEOUT", envMap, readTimeout),
+		WriteTimeout:   helpers.GetEnvDuration("SERVER_WRITE_TIMEOUT", envMap, writeTimeout),
+		IdleTimeout:    helpers.GetEnvDuration("SERVER_IDLE_TIMEOUT", envMap, idleTimeout),
+		SessionSecret:  helpers.GetEnv("SESSION_SECRET", envMap, ""),
+		RedisURL:       helpers.GetEnv("REDIS_URL", envMap, ""),
+		RabbitMQURL:    helpers.GetEnv("RABBITMQ_URL", envMap, helpers.GetEnv("NOTIFICATIONS_BROKER_URL", envMap, "")),
+		AllowedOrigins: helpers.ParseList(corsOrigin),
 		Database: DatabaseConfig{
-			Driver:         helpers.GetEnv("DB_DRIVER", envMap, "sqlite3"),
-			Path:           resolver.GetPath(helpers.GetEnv("DB_PATH", envMap, "data/forum.db")),
-			MigrateOnStart: helpers.GetEnvBool("DB_MIGRATE_ON_START", envMap, true),
-			SeedOnStart:    helpers.GetEnvBool("DB_SEED_ON_START", envMap, true),
-			Pragma:         helpers.GetEnv("DB_PRAGMA", envMap, "_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"),
-			OpenConn:       helpers.GetEnvInt("DB_OPEN_CONN", envMap, 1),
+			Driver:         helpers.GetEnv("DATABASE_DRIVER", envMap, "sqlite3"),
+			Path:           dbPath,
+			Pragma:         dbPragma,
+			DSN:            dsn,
+			MigrateOnStart: helpers.GetEnvBool("DATABASE_MIGRATE_ON_START", envMap, true),
+			SeedOnStart:    helpers.GetEnvBool("DATABASE_SEED_ON_START", envMap, true),
+			OpenConn:       maxOpenConns,
+			MaxOpenConns:   maxOpenConns,
 		},
 		SessionManager: SessionManagerConfig{
 			DefaultExpiry:      helpers.GetEnvDuration("SESSION_DEFAULT_EXPIRY", envMap, defaultExpiry),
@@ -151,7 +204,7 @@ func LoadConfig() (*ServerConfig, error) {
 			CookiePath:         helpers.GetEnv("SESSION_COOKIE_PATH", envMap, "/"),
 			CookieDomain:       helpers.GetEnv("SESSION_COOKIE_DOMAIN", envMap, ""),
 			HTTPOnlyCookie:     helpers.GetEnvBool("SESSION_HTTPONLY_COOKIE", envMap, true),
-			SameSite:           helpers.GetEnv("SESSION_SAMESITE", envMap, "Lax"),
+			SameSite:           helpers.GetEnv("SESSION_SAMESITE", envMap, helpers.GetEnv("SESSION_COOKIE_SAME_SITE", envMap, "Lax")),
 			CleanupInterval:    helpers.GetEnvDuration("SESSION_CLEANUP_INTERVAL", envMap, cleanupInternal),
 			MaxSessionsPerUser: helpers.GetEnvInt("SESSION_MAX_SESSIONS_PER_USER", envMap, maxSessionsPerUser),
 			SessionIDLength:    helpers.GetEnvInt("SESSION_ID_LENGTH", envMap, sessionIDLenght),
@@ -189,16 +242,21 @@ func LoadConfig() (*ServerConfig, error) {
 			WindowSeconds: int64(helpers.GetEnvInt("RATE_LIMIT_WINDOW_SECONDS", envMap, defaultRateLimitWindowSeconds)),
 			Cleanup:       helpers.GetEnvDuration("RATE_LIMIT_CLEANUP_SECONDS", envMap, defaultRateLimitCleanupSeconds),
 		},
-		AllowedOrigins: helpers.ParseList(helpers.GetEnv("ALLOWED_ORIGINS", envMap, "https://localhost:8080")),
 	}
 
 	if cfg.Host == "" {
 		return nil, ErrMissingServerHost
 	}
-	_, err := strconv.Atoi(strings.TrimPrefix(cfg.Port, ":"))
+
+	portStr := strings.TrimPrefix(cfg.Port, ":")
+	portNum, err := strconv.Atoi(portStr)
 	if err != nil {
 		return nil, ErrServerPortNotInteger
 	}
+	if portNum < 0 || portNum > 65535 {
+		return nil, ErrInvalidPort
+	}
+	cfg.Port = portStr
 
 	return cfg, nil
 }
