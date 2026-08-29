@@ -16,7 +16,9 @@ export function MSWProvider({ children }: { children: React.ReactNode }) {
     async function initMSW() {
       if (typeof window !== 'undefined') {
         const { worker } = await import('./browser');
-        await worker.start({ onUnhandledRequest: 'bypass' }).catch((err) => console.error("MSW initialization failed:", err));
+        await worker
+          .start({ onUnhandledRequest: 'bypass' })
+          .catch((err) => console.error('MSW initialization failed:', err));
         if (isMounted) {
           setIsReady(true);
         }

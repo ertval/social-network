@@ -6,7 +6,7 @@ services:
     container_name: forum-backend
     restart: unless-stopped
     ports:
-      - "8080:8080"  # Backend API
+      - "8080:8080" # Backend API
     environment:
       # Server Configuration
       SERVER_HOST: 0.0.0.0
@@ -18,18 +18,18 @@ services:
       SERVER_IDLE_TIMEOUT: 30
       SERVER_TLS_CERT_FILE: ""
       SERVER_TLS_KEY_FILE: ""
-      
+
       # Database Configuration
       DB_DRIVER: sqlite3
       DB_PATH: db/data/forum.db
       DB_MIGRATE_ON_START: "true"
       DB_SEED_ON_START: "true"
       DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"
-      
+
       # Session Configuration
       SESSION_SECURE_COOKIE: "true"
       SESSION_COOKIE_SAME_SITE: Lax
-      
+
       # Rate Limiting
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_REQUESTS: 100
@@ -53,20 +53,20 @@ services:
       GOOGLE_SCOPES: https://www.googleapis.com/auth/userinfo.profile,https://www.googleapis.com/auth/userinfo.email
       GOOGLE_TOKEN_URL: https://oauth2.googleapis.com/token
       FRONTEND_GOOGLE_CALLBACK_URL: http://localhost:3001/auth/callback
-    
+
     volumes:
       # Persistent database storage
       - forum-db:/app/db/data
       # User-uploaded files
       - forum-uploads:/app/uploads
-    
+
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/health"]
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/health" ]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
-    
+
     depends_on:
       broker:
         condition: service_started
@@ -84,7 +84,7 @@ services:
     container_name: forum-frontend
     restart: unless-stopped
     ports:
-      - "3001:3001"  # Next.js frontend
+      - "3001:3001" # Next.js frontend
     environment:
       BACKEND_ORIGIN: http://forum:8080
       NOTIFICATIONS_ORIGIN: http://notifications:8081
@@ -92,7 +92,7 @@ services:
       SESSION_SECURE_COOKIE: "true"
       NEXT_PUBLIC_ENABLE_MOCKS: "false"
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/"]
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/" ]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -117,7 +117,7 @@ services:
     container_name: forum-notifications
     restart: unless-stopped
     ports:
-      - "8081:8081"  # Notifications API + SSE stream
+      - "8081:8081" # Notifications API + SSE stream
     environment:
       # Where the service verifies session cookies against the backend.
       NOTIFICATIONS_BACKEND_URL: http://forum:8080/api/v1
@@ -129,7 +129,7 @@ services:
     volumes:
       - notifications-db:/app/db/data
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/healthz"]
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/healthz" ]
       interval: 30s
       timeout: 5s
       retries: 3
