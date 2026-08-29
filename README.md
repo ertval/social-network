@@ -42,10 +42,6 @@ To configure your local environment for development and testing, install the fol
    Create a `.env` file at the root:
 
    ```env
-    SERVER_PORT=8080
-    DATABASE_DRIVER=sqlite
-   DATABASE_DSN=db/data/forum.db?_journal_mode=WAL&_busy_timeout=5000
-   DB_SEED_ON_START=true
    PORT=8080
    DATABASE_DRIVER=sqlite3
    DATABASE_DSN=db/data/forum.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000
@@ -101,7 +97,6 @@ Run the database migrations and boot the Go API Server:
 go run cmd/server/main.go
 ```
 
-The local SQLite file is generated at `db/data/forum.db` (or as configured per `DB_PATH` in `.env`).
 The local SQLite file is generated at `db/data/forum.db` (or as configured per `DATABASE_DSN` in `.env`).
 
 #### 2. Setup Frontend

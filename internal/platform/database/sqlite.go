@@ -29,10 +29,7 @@ func newSQLite(cfg Config) (DB, error) {
 		}
 	}
 
-	filePath := dsn
-	if idx := strings.Index(filePath, "?"); idx != -1 {
-		filePath = filePath[:idx]
-	}
+	filePath, _, _ := strings.Cut(dsn, "?")
 	filePath = strings.TrimPrefix(filePath, "file:")
 
 	if filePath != "" && filePath != ":memory:" && !strings.HasPrefix(filePath, ":memory:") {

@@ -155,12 +155,7 @@ func LoadConfig() (*ServerConfig, error) {
 	}
 
 	dsn := helpers.GetEnv("DATABASE_DSN", envMap, "db/data/forum.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
-	dbPath := dsn
-	dbPragma := ""
-	if idx := strings.Index(dsn, "?"); idx != -1 {
-		dbPath = dsn[:idx]
-		dbPragma = dsn[idx+1:]
-	}
+	dbPath, dbPragma, _ := strings.Cut(dsn, "?")
 
 	maxOpenConns := helpers.GetEnvInt("DATABASE_MAX_OPEN_CONNS", envMap, 1)
 	if maxOpenConns <= 0 {

@@ -275,4 +275,3 @@ func TestLoadConfig_DSN_CORS(t *testing.T) {
 		}
 	})
 }
-

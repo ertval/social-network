@@ -776,9 +776,6 @@ services:
     ports: ["8080:8080"]
     volumes: ["./data:/app/data"] # SQLite persistence
     environment:
-      DB_DRIVER: sqlite3
-      DB_PATH: /app/data/forum.db
-      DB_PRAGMA: "_foreign_keys=on&_journal_mode=WAL"
       DATABASE_DRIVER: sqlite3
       DATABASE_DSN: /app/data/forum.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000
 
