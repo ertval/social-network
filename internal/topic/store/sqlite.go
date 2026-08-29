@@ -228,7 +228,6 @@ func (s *SQLiteStore) GetImagePathFromTopicID(ctx context.Context, topicID int, 
 	err := s.db.QueryRowContext(ctx,
 		`SELECT image_path FROM topics WHERE id = ? AND user_id = ?`, topicID, userID).Scan(&p)
 	if err != nil {
-		return "", err
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", topic.ErrTopicNotFound
 		}
