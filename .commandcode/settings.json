@@ -34,7 +34,9 @@
       "Shell(export PATH=$(go env GOPATH)/bin:$PATH; go vet ./internal/gates/ && go test ./internal/gates/ -run Security -count=1 2>&1 | tail -1 && go test ./internal/gates/ ./cmd/gates/ -count=1 2>&1 | tail -2 && gofumpt -l internal/gates/; echo FMT_OK)",
       "Shell(export PATH=$(go env GOPATH)/bin:$PATH; gofumpt -w internal/gates/gate_security_http_test.go && gofumpt -l internal/gates/; go test ./internal/gates/ -run Security -count=1 2>&1 | tail -1)",
       "Shell(export PATH=$(go env GOPATH)/bin:$PATH; make gates > /tmp/gates-final2.log 2>&1; echo \"exit: $?\"; grep -a 'Review Gates' /tmp/gates-final2.log | tail -1; grep -aE '❌|failed' /tmp/gates-final2.log | tail -2 | cut -c1-160)",
-      "Shell(tea pulls edit --help 2>&1 | grep -iE 'review|approv' | head -5; tea pulls view 104 --repo dkotsi/social-network --comments 2>/dev/null | grep -i review | head -3; curl -s \"https://platform.zone01.gr/api/v1/repos/dkotsi/social-network/pulls/104/requested_reviewers\" -H \"Authorization: token $(grep -oP 'token:\\s*\\K\\S+' ~/.config/tea/config.yml 2>/dev/null | head -1)\" 2>/dev/null | head -c 300)"
+      "Shell(tea pulls edit --help 2>&1 | grep -iE 'review|approv' | head -5; tea pulls view 104 --repo dkotsi/social-network --comments 2>/dev/null | grep -i review | head -3; curl -s \"https://platform.zone01.gr/api/v1/repos/dkotsi/social-network/pulls/104/requested_reviewers\" -H \"Authorization: token $(grep -oP 'token:\\s*\\K\\S+' ~/.config/tea/config.yml 2>/dev/null | head -1)\" 2>/dev/null | head -c 300)",
+      "Shell(npx vitest run 2 >& 1)",
+      "Shell(npx vitest run src/mocks/__tests__/repro-defects.test.ts 2 >& 1)"
     ],
     "deny": [],
     "defaultMode": "default"
