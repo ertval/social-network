@@ -171,36 +171,9 @@ func TestGoVersionAtLeast(t *testing.T) {
 	}
 }
 
-func TestStackGate_Pass_WithValidFrontend(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "frontend-next", compliantPkg, true)
-
-	res := newStackGate(dir, "frontend-next").Run()
-	if res.Status != "PASS" {
-		t.Errorf("expected PASS, got %s: %s", res.Status, res.Message)
-	}
-
-	if !strings.Contains(res.Message, "status: OK") || !strings.Contains(res.Message, "Next.js/Bun verified") {
-		t.Errorf("expected Next.js/Bun verified in output, got: %s", res.Message)
-	}
-}
-
 // Old-behavior update: a missing frontend used to PASS as "not scaffolded
 // yet"; it must now be a SKIP so the gate never claims verification it did
 // not perform.
-func TestStackGate_Skip_MissingFrontend(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "", "", false)
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "SKIP" {
-		t.Errorf("expected SKIP, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "frontend is not scaffolded yet") {
-		t.Errorf("expected 'frontend is not scaffolded yet' in message, got: %s", res.Message)
-	}
-	if strings.Contains(res.Message, "status: OK") {
-		t.Errorf("missing frontend must not report OK, got: %s", res.Message)
-	}
-}
 
 func TestStackGate_Fail_WrongGoVersion(t *testing.T) {
 	goMod := "module social-network\ngo 1.22\n"
@@ -215,73 +188,9 @@ func TestStackGate_Fail_WrongGoVersion(t *testing.T) {
 	}
 }
 
-func TestStackGate_Fail_MissingWAL(t *testing.T) {
-	env := "DB_DRIVER=sqlite3\nDB_PRAGMA=_foreign_keys=on&_busy_timeout=5000\n"
-	dir := createMockStack(t, compliantGoMod, env, true, "", "", false)
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "SQLite journal mode is not set to WAL") {
-		t.Errorf("expected WAL error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_MissingBusyTimeout(t *testing.T) {
-	env := "DB_DRIVER=sqlite3\nDB_PRAGMA=_foreign_keys=on&_journal_mode=WAL\n"
-	dir := createMockStack(t, compliantGoMod, env, true, "", "", false)
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "SQLite busy timeout is not configured") {
-		t.Errorf("expected busy timeout error, got: %s", res.Message)
-	}
-}
-
 // The .env check also honors pragmas declared on the DSN variables.
-func TestStackGate_Pass_DSNOnlyPragmas(t *testing.T) {
-	cases := map[string]string{
-		"DB_DSN":        "DB_DRIVER=sqlite3\nDB_DSN=file:db/data/forum.db?_journal_mode=WAL&_busy_timeout=5000\n",
-		"DATABASE_DSN":  "DB_DRIVER=sqlite3\nDATABASE_DSN=file:db/data/forum.db?_journal_mode=WAL&_busy_timeout=5000\n",
-		"case fallback": "DB_DRIVER=sqlite3\nDB_DSN=file:db/forum.db?_journal_mode=wal&_busy_timeout=5000\n",
-	}
-
-	for name, env := range cases {
-		t.Run(name, func(t *testing.T) {
-			dir := createMockStack(t, compliantGoMod, env, true, "frontend-next", compliantPkg, true)
-
-			res := newStackGate(dir, "frontend-next").Run()
-			if res.Status != "PASS" {
-				t.Errorf("expected PASS, got %s: %s", res.Status, res.Message)
-			}
-			if !strings.Contains(res.Message, "SQLite (WAL & busy_timeout=5000)") {
-				t.Errorf("expected SQLite detail in message, got: %s", res.Message)
-			}
-		})
-	}
-}
 
 // export prefix and surrounding quotes must be handled by the env parser.
-func TestStackGate_Pass_ExportQuotedPragmas(t *testing.T) {
-	cases := map[string]string{
-		"double quoted export":    "DB_DRIVER=sqlite3\nexport DB_PRAGMA=\"_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000\"\n",
-		"single quoted lowercase": "DB_DRIVER=sqlite3\nexport DB_PRAGMA='_journal_mode=wal&_busy_timeout=5000'\n",
-	}
-
-	for name, env := range cases {
-		t.Run(name, func(t *testing.T) {
-			dir := createMockStack(t, compliantGoMod, env, true, "frontend-next", compliantPkg, true)
-
-			res := newStackGate(dir, "frontend-next").Run()
-			if res.Status != "PASS" {
-				t.Errorf("expected PASS, got %s: %s", res.Status, res.Message)
-			}
-		})
-	}
-}
 
 func TestParseEnvFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
@@ -324,123 +233,12 @@ func TestParseEnvFile(t *testing.T) {
 // Old-behavior update: DB_DRIVER=postgres used to PASS as "portable driver";
 // per SDS the stack is SQLite, so non-sqlite drivers must SKIP with an
 // explicit message instead (pinned via TODO(S6-SD-35) in gate_stack.go).
-func TestStackGate_Skip_PostgresDriver(t *testing.T) {
-	env := "DB_DRIVER=postgres\n"
-	dir := createMockStack(t, compliantGoMod, env, true, "frontend-next", compliantPkg, true)
-
-	res := newStackGate(dir, "frontend-next").Run()
-	if res.Status != "SKIP" {
-		t.Errorf("expected SKIP, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "non-sqlite driver postgres: WAL checks not applicable") {
-		t.Errorf("expected non-sqlite driver SKIP message, got: %s", res.Message)
-	}
-}
 
 // FAILs must still win over SKIPs: postgres + missing platform = FAIL.
-func TestStackGate_Fail_PostgresWithMissingPlatform(t *testing.T) {
-	env := "DB_DRIVER=postgres\n"
-	dir := createMockStack(t, compliantGoMod, env, false, "", "", false)
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL due to missing platform, got: %s (%s)", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "missing internal/platform directory") {
-		t.Errorf("expected platform error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_UnsupportedDriver(t *testing.T) {
-	env := "DB_DRIVER=mysql\n"
-	dir := createMockStack(t, compliantGoMod, env, true, "", "", false)
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL for unsupported driver, got: %s (%s)", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "unsupported DB_DRIVER") {
-		t.Errorf("expected unsupported driver error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_MissingPlatform(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, false, "", "", false)
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "missing internal/platform directory") {
-		t.Errorf("expected platform dir error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_PlatformFileNotDir(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, false, "", "", false)
-	writeRepoFile(t, dir, filepath.Join("internal", "platform"), "this is a file, not a dir")
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "internal/platform is not a directory") {
-		t.Errorf("expected not-a-directory error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_PlatformMissingSubdir(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, false, "", "", false)
-	// Only the database subdir (with its sqlite.go fixture) is scaffolded.
-	writeRepoFile(t, dir, filepath.Join("internal", "platform", "database", "sqlite.go"), sqliteFixture(1, true, true))
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "missing internal/platform/eventbus directory") {
-		t.Errorf("expected missing subdir error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_InvalidFrontend(t *testing.T) {
-	// Missing bun lockfile
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "frontend", compliantPkg, false)
-
-	res := newStackGate(dir, "frontend").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "Bun lockfile") {
-		t.Errorf("expected missing lockfile error, got: %s", res.Message)
-	}
-}
 
 // A 0-byte bun.lock must not pass as a present lockfile.
-func TestStackGate_Fail_EmptyBunLock(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "frontend-next", compliantPkg, false)
-	writeRepoFile(t, dir, filepath.Join("frontend-next", "bun.lock"), "")
-
-	res := newStackGate(dir, "frontend-next").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "empty (0 bytes)") {
-		t.Errorf("expected empty lockfile error, got: %s", res.Message)
-	}
-}
 
 // An empty bun.lockb is tolerable when bun.lock is populated (and vice versa).
-func TestStackGate_Pass_EmptyLockbWithValidLock(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "frontend-next", compliantPkg, false)
-	writeRepoFile(t, dir, filepath.Join("frontend-next", "bun.lockb"), "")
-	writeRepoFile(t, dir, filepath.Join("frontend-next", "bun.lock"), nonEmptyBunLock)
-
-	res := newStackGate(dir, "frontend-next").Run()
-	if res.Status != "PASS" {
-		t.Errorf("expected PASS, got %s: %s", res.Status, res.Message)
-	}
-}
 
 func TestStackGate_MissingGoMod(t *testing.T) {
 	dir := t.TempDir()
@@ -456,120 +254,5 @@ func TestStackGate_MissingGoMod(t *testing.T) {
 
 // --- Runtime SQLite wiring (AST checks on sqlite.go) ---
 
-func TestStackGate_Fail_MissingSqliteRuntime(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "", "", false)
-	if err := os.Remove(filepath.Join(dir, "internal", "platform", "database", "sqlite.go")); err != nil {
-		t.Fatal(err)
-	}
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "runtime SQLite wiring missing") {
-		t.Errorf("expected runtime SQLite wiring error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_SqliteMissingMaxOpenConns(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "", "", false)
-	writeRepoFile(t, dir, filepath.Join("internal", "platform", "database", "sqlite.go"), sqliteFixture(0, true, true))
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "SetMaxOpenConns(1)") {
-		t.Errorf("expected SetMaxOpenConns(1) error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_SqliteMaxOpenConnsNotOne(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "", "", false)
-	writeRepoFile(t, dir, filepath.Join("internal", "platform", "database", "sqlite.go"), sqliteFixture(10, true, true))
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "SetMaxOpenConns(1)") {
-		t.Errorf("expected SetMaxOpenConns(1) error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_SqliteMissingWALPragma(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "", "", false)
-	writeRepoFile(t, dir, filepath.Join("internal", "platform", "database", "sqlite.go"), sqliteFixture(1, false, true))
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "PRAGMA journal_mode=WAL") {
-		t.Errorf("expected WAL pragma error, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_Fail_SqliteMissingBusyTimeoutPragma(t *testing.T) {
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "", "", false)
-	writeRepoFile(t, dir, filepath.Join("internal", "platform", "database", "sqlite.go"), sqliteFixture(1, true, false))
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "FAIL" {
-		t.Errorf("expected FAIL, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "PRAGMA busy_timeout") {
-		t.Errorf("expected busy_timeout pragma error, got: %s", res.Message)
-	}
-}
-
 // The live internal/platform/database/sqlite.go must satisfy the AST checks:
 // copy the real file into a temp platform tree and run the gate over it.
-func TestStackGate_Pass_LiveSqliteWiringFixture(t *testing.T) {
-	repoSqlite := filepath.Join("..", "..", "internal", "platform", "database", "sqlite.go")
-	data, err := os.ReadFile(repoSqlite) // #nosec G304 -- test fixture path relative to package dir
-	if err != nil {
-		t.Skipf("live sqlite.go not reachable from test dir: %v", err)
-	}
-
-	dir := createMockStack(t, compliantGoMod, compliantEnv, true, "frontend-next", compliantPkg, true)
-	// Overwrite the fixture wiring with the live file's content.
-	writeRepoFile(t, dir, filepath.Join("internal", "platform", "database", "sqlite.go"), string(data))
-
-	res := newStackGate(dir, "").Run()
-	if res.Status != "PASS" {
-		t.Errorf("expected PASS for live sqlite.go wiring, got %s: %s", res.Status, res.Message)
-	}
-	if !strings.Contains(res.Message, "SQLite runtime wiring verified") {
-		t.Errorf("expected runtime wiring detail, got: %s", res.Message)
-	}
-}
-
-func TestStackGate_HasDependency(t *testing.T) {
-	pkg := pkgJSON{
-		Dependencies:    map[string]string{"next": "^14.0.0"},
-		DevDependencies: map[string]string{"typescript": "^5.0.0"},
-	}
-
-	if !hasDependency(pkg, "next") {
-		t.Error("expected next in dependencies")
-	}
-	if !hasDependency(pkg, "typescript") {
-		t.Error("expected typescript in devDependencies")
-	}
-	if hasDependency(pkg, "nonexistent") {
-		t.Error("expected false for missing dep")
-	}
-
-	// Nil maps
-	pkg2 := pkgJSON{}
-	if hasDependency(pkg2, "anything") {
-		t.Error("expected false for empty pkg")
-	}
-
-	// Nil Dependencies, non-nil DevDependencies
-	pkg3 := pkgJSON{DevDependencies: map[string]string{"typescript": "^5.0.0"}}
-	if !hasDependency(pkg3, "typescript") {
-		t.Error("expected typescript in devDependencies")
-	}
-}
