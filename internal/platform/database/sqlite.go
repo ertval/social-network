@@ -49,11 +49,7 @@ func newSQLite(cfg Config) (DB, error) {
 		return nil, fmt.Errorf("sqlite open: %w", err)
 	}
 
-	maxConns := cfg.MaxOpenConns
-	if maxConns <= 0 {
-		maxConns = 1
-	}
-	db.SetMaxOpenConns(maxConns)
+	db.SetMaxOpenConns(1)
 
 	if _, err := db.ExecContext(context.Background(), "PRAGMA journal_mode=WAL"); err != nil {
 		return nil, fmt.Errorf("enable WAL: %w", err)
