@@ -71,6 +71,7 @@ To configure your local environment for development and testing, install the fol
    - **Frontend web App**: [https://localhost:3001](https://localhost:3001)
    - **Backend REST API**: [http://localhost:8080/api/v1](http://localhost:8080/api/v1)
    - **Notifications service**: proxied by the frontend at `/notifications-api` (direct port `8081`)
+   - **MSW API Mocking Service**: Set `NEXT_PUBLIC_ENABLE_MOCKS=true` to enable client-side mocking for offline frontend development.
 
    The compose stack runs four containers: `forum` (Go API), `frontend` (Next.js), `notifications` (SSE + notification store), and `broker` (event bus).
 

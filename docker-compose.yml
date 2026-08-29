@@ -90,6 +90,7 @@ services:
       NOTIFICATIONS_ORIGIN: http://notifications:8081
       NEXT_PUBLIC_NOTIFICATIONS_ORIGIN: http://localhost:8081
       SESSION_SECURE_COOKIE: "true"
+      NEXT_PUBLIC_ENABLE_MOCKS: "false"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/"]
       interval: 30s

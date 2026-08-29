@@ -147,7 +147,7 @@ If you prefer to run services natively on your host OS:
    ```bash
    cd frontend && bun run dev
    ```
-   _(By default, the server runs on `http://localhost:3001`)_
+   _(By default, the server runs on `http://localhost:3001`. Set `NEXT_PUBLIC_ENABLE_MOCKS=true` in your `.env` to enable client-side mocking for offline frontend development.)_
 
 > If you skipped `make install`, run `bun install` inside `frontend/` first.
 

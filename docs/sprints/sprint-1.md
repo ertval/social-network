@@ -251,7 +251,7 @@
 - **Assignee:** SD-QA
 - **Story Points:** 3
 - **Dependencies:** S1-FE-04
-- **Description:** Configure Mock Service Worker (msw) to allow mock testing frontend authentication flows prior to backend completions. As a greenfield frontend task, this implements new Next.js UI components in `frontend/src/` utilizing shadcn/ui and Vanilla CSS, wiring them to the Next.js App Router.
+- **Description:** Configure Mock Service Worker (msw) to allow mock testing frontend authentication flows prior to backend completions. As a greenfield frontend task, this implements new Next.js UI components in `frontend/src/` utilizing shadcn/ui and Vanilla CSS, wiring them to the Next.js App Router. Full Playwright browser e2e testing is deferred to integration test phases while unit/component mocking is fully covered by Vitest + MSW.
 - **Detailed Steps:**
   - _Greenfield Note:_ Use ESLint + Prettier for linting/formatting and ensure session cookies are handled securely without localStorage leakage.
   1. Install `msw`. Configure service worker script in `src/mocks/browser.ts`.

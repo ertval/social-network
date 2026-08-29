@@ -27,6 +27,7 @@ export const authHandlers = [
       identifier?: string;
       password?: string;
     };
+    if (!body.password || body.password === 'wrong-password') return HttpResponse.json({ error: 'invalid credentials' }, { status: 401 });
     const user = allMockUsers.find((u) => u.email === body.identifier) || {
       ...mockCurrentUser,
       email: body.identifier || mockCurrentUser.email,
@@ -45,6 +46,7 @@ export const authHandlers = [
       identifier?: string;
       password?: string;
     };
+    if (!body.password || body.password === 'wrong-password') return HttpResponse.json({ error: 'invalid credentials' }, { status: 401 });
     const user = allMockUsers.find((u) => u.username === body.identifier) || {
       ...mockCurrentUser,
       username: body.identifier || mockCurrentUser.username,
