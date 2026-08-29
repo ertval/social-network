@@ -1,3 +1,5 @@
+//go:build integration_broker
+
 package integration_test
 
 import (
