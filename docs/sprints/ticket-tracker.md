@@ -324,7 +324,7 @@ For step-by-step ticket instructions, see individual sprint files:
 - [x] **S6-SD-22:** Full Integration Test Suite
 - [ ] **S6-SD-23:** Performance Benchmarks
 - [x] **S6-SD-24:** Vertical Slice Boundary Checks
-- [ ] **S6-SD-25:** Audit.md Automation Test Suite (Gap Fix)
+- [x] **S6-SD-25:** Audit.md Automation Test Suite (Gap Fix)
 - [x] **S6-SD-26:** Production Docker Setup
 - [x] **S6-SD-27:** Health Check Endpoints
 - [x] **S6-SD-28:** Graceful Server Shutdowns
