@@ -43,7 +43,7 @@ var (
 	// commitPattern matches Conventional Commits subjects with an allowlisted
 	// type and scope. 'sprint', 'qa-orchestrator', and 'taste' are scopes
 	// used by repository development workflows and tooling.
-	commitPattern = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert|delete)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates|notification|notifications|settings|audit|skills|grill-me|lint|tracker|ticket-tracker|sprint|qa-orchestrator|taste)\))?!?:`)
+	commitPattern = regexp.MustCompile(`^(feat|fix|test|refactor|chore|docs|style|perf|ci|build|revert|delete)(?:\((user|topic|follow|group|event|chat|oauth|core|platform|comment|docs|dev|gates|notification|notifications|settings|audit|skills|grill-me|lint|tracker|ticket-tracker|sprint|qa-orchestrator|taste|test|tests|audit-report|store|db|auth)\))?!?:`)
 )
 
 func (g *BranchGate) Run() Result {
