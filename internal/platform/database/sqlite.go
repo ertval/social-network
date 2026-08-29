@@ -17,19 +17,30 @@ type sqliteDB struct {
 }
 
 func newSQLite(cfg Config) (DB, error) {
-	dsn := cfg.Path
-	if cfg.Pragma != "" {
-		sep := "?"
-		if strings.Contains(dsn, "?") {
-			sep = "&"
+	dsn := cfg.DSN
+	if dsn == "" {
+		dsn = cfg.Path
+		if cfg.Pragma != "" {
+			sep := "?"
+			if strings.Contains(dsn, "?") {
+				sep = "&"
+			}
+			dsn += sep + cfg.Pragma
 		}
-		dsn += sep + cfg.Pragma
 	}
 
-	if cfg.Path != ":memory:" {
-		dir := filepath.Dir(cfg.Path)
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return nil, fmt.Errorf("create db dir: %w", err)
+	filePath := dsn
+	if idx := strings.Index(filePath, "?"); idx != -1 {
+		filePath = filePath[:idx]
+	}
+	filePath = strings.TrimPrefix(filePath, "file:")
+
+	if filePath != "" && filePath != ":memory:" && !strings.HasPrefix(filePath, ":memory:") {
+		dir := filepath.Dir(filePath)
+		if dir != "." && dir != "/" {
+			if err := os.MkdirAll(dir, 0o750); err != nil {
+				return nil, fmt.Errorf("create db dir: %w", err)
+			}
 		}
 	}
 
@@ -38,7 +49,11 @@ func newSQLite(cfg Config) (DB, error) {
 		return nil, fmt.Errorf("sqlite open: %w", err)
 	}
 
-	db.SetMaxOpenConns(1)
+	maxConns := cfg.MaxOpenConns
+	if maxConns <= 0 {
+		maxConns = 1
+	}
+	db.SetMaxOpenConns(maxConns)
 
 	if _, err := db.ExecContext(context.Background(), "PRAGMA journal_mode=WAL"); err != nil {
 		return nil, fmt.Errorf("enable WAL: %w", err)

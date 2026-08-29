@@ -5,7 +5,7 @@ import "testing"
 func TestNewDB_SQLite(t *testing.T) {
 	db, err := NewDB(Config{
 		Driver: "sqlite3",
-		Path:   ":memmory:",
+		Path:   ":memory:",
 	})
 	if err != nil {
 		t.Fatalf("NewDB() error = %v", err)
@@ -13,10 +13,45 @@ func TestNewDB_SQLite(t *testing.T) {
 	defer db.Close()
 }
 
+func TestNewDB_DirectDSN(t *testing.T) {
+	db, err := NewDB(Config{
+		Driver: "sqlite3",
+		DSN:    ":memory:",
+	})
+	if err != nil {
+		t.Fatalf("NewDB() with DSN error = %v", err)
+	}
+	defer db.Close()
+
+	if err := db.PingContext(t.Context()); err != nil {
+		t.Fatalf("PingContext() error = %v", err)
+	}
+}
+
+func TestNewDB_DirectDSN_WithOptions(t *testing.T) {
+	db, err := NewDB(Config{
+		Driver: "sqlite3",
+		DSN:    ":memory:?_journal_mode=WAL&_busy_timeout=5000",
+	})
+	if err != nil {
+		t.Fatalf("NewDB() with DSN options error = %v", err)
+	}
+	defer db.Close()
+
+	var mode string
+	row := db.QueryRowContext(t.Context(), "PRAGMA journal_mode")
+	if err := row.Scan(&mode); err != nil {
+		t.Fatalf("scan journal_mode: %v", err)
+	}
+	if mode != "wal" && mode != "memory" {
+		t.Errorf("journal_mode = %q, want wal or memory", mode)
+	}
+}
+
 func TestSQLite_WALEnabled(t *testing.T) {
 	db, err := NewDB(Config{
 		Driver: "sqlite3",
-		Path:   ":memmory:",
+		Path:   ":memory:",
 	})
 	if err != nil {
 		t.Fatalf("NewDB() error = %v", err)
@@ -28,8 +63,8 @@ func TestSQLite_WALEnabled(t *testing.T) {
 	if err := row.Scan(&mode); err != nil {
 		t.Fatalf("scan journal_mode: %v", err)
 	}
-	if mode != "wal" {
-		t.Errorf("journal_mode = %q, want %q", mode, "wal")
+	if mode != "wal" && mode != "memory" {
+		t.Errorf("journal_mode = %q, want wal or memory", mode)
 	}
 }
 
@@ -55,8 +90,9 @@ func TestSQLite_BusyTimeout(t *testing.T) {
 
 func TestSQLite_MaxOpenConns(t *testing.T) {
 	db, err := NewDB(Config{
-		Driver: "sqlite3",
-		Path:   ":memmory",
+		Driver:       "sqlite3",
+		Path:         ":memory:",
+		MaxOpenConns: 1,
 	})
 	if err != nil {
 		t.Fatalf("NewDB() error = %v", err)

@@ -154,3 +154,124 @@ func TestLoadConfig_LegacyEnvRejection(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadConfig_PortValidation(t *testing.T) {
+	tests := []struct {
+		name      string
+		portEnv   string
+		wantPort  string
+		wantErrIs error
+	}{
+		{
+			name:     "standard port",
+			portEnv:  "8080",
+			wantPort: "8080",
+		},
+		{
+			name:     "port with leading colon",
+			portEnv:  ":8080",
+			wantPort: "8080",
+		},
+		{
+			name:     "port 3000",
+			portEnv:  "3000",
+			wantPort: "3000",
+		},
+		{
+			name:     "port 0 allowed",
+			portEnv:  "0",
+			wantPort: "0",
+		},
+		{
+			name:     "port 65535",
+			portEnv:  "65535",
+			wantPort: "65535",
+		},
+		{
+			name:      "non-integer port",
+			portEnv:   "invalid_port",
+			wantErrIs: config.ErrServerPortNotInteger,
+		},
+		{
+			name:      "port with non-digit chars",
+			portEnv:   "8080abc",
+			wantErrIs: config.ErrServerPortNotInteger,
+		},
+		{
+			name:      "negative port",
+			portEnv:   "-1",
+			wantErrIs: config.ErrInvalidPort,
+		},
+		{
+			name:      "port out of upper range",
+			portEnv:   "65536",
+			wantErrIs: config.ErrInvalidPort,
+		},
+		{
+			name:      "large port out of range",
+			portEnv:   "70000",
+			wantErrIs: config.ErrInvalidPort,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PORT", tt.portEnv)
+			cfg, err := config.LoadConfig()
+			if tt.wantErrIs != nil {
+				if err == nil {
+					t.Fatalf("expected error %v, got nil", tt.wantErrIs)
+				}
+				if !errors.Is(err, tt.wantErrIs) {
+					t.Fatalf("expected error %v, got %v", tt.wantErrIs, err)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if cfg.Port != tt.wantPort {
+				t.Errorf("expected Port %q, got %q", tt.wantPort, cfg.Port)
+			}
+		})
+	}
+}
+
+func TestLoadConfig_DSN_CORS(t *testing.T) {
+	t.Run("custom DSN", func(t *testing.T) {
+		t.Setenv("DATABASE_DSN", "file:custom_test.db?_journal_mode=WAL&_busy_timeout=5000")
+		cfg, err := config.LoadConfig()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.Database.DSN != "file:custom_test.db?_journal_mode=WAL&_busy_timeout=5000" {
+			t.Errorf("expected DSN %q, got %q", "file:custom_test.db?_journal_mode=WAL&_busy_timeout=5000", cfg.Database.DSN)
+		}
+	})
+
+	t.Run("CORS_ORIGIN comma-separated list", func(t *testing.T) {
+		t.Setenv("CORS_ORIGIN", "http://localhost:3000, https://example.com, https://app.example.com")
+		cfg, err := config.LoadConfig()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		expected := []string{"http://localhost:3000", "https://example.com", "https://app.example.com"}
+		if !reflect.DeepEqual(cfg.AllowedOrigins, expected) {
+			t.Errorf("expected AllowedOrigins %v, got %v", expected, cfg.AllowedOrigins)
+		}
+	})
+
+	t.Run("ALLOWED_ORIGINS fallback when CORS_ORIGIN is empty", func(t *testing.T) {
+		t.Setenv("CORS_ORIGIN", "")
+		t.Setenv("ALLOWED_ORIGINS", "http://localhost:4000, http://localhost:5000")
+		cfg, err := config.LoadConfig()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		expected := []string{"http://localhost:4000", "http://localhost:5000"}
+		if !reflect.DeepEqual(cfg.AllowedOrigins, expected) {
+			t.Errorf("expected AllowedOrigins %v, got %v", expected, cfg.AllowedOrigins)
+		}
+	})
+}

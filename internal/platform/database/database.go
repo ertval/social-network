@@ -16,14 +16,16 @@ type DB interface {
 }
 
 type Config struct {
-	Driver string
-	Path   string
-	Pragma string
+	Driver       string
+	Path         string
+	Pragma       string
+	DSN          string
+	MaxOpenConns int
 }
 
 func NewDB(cfg Config) (DB, error) {
 	switch cfg.Driver {
-	case "sqlite3":
+	case "sqlite3", "sqlite", "":
 		return newSQLite(cfg)
 	default:
 		return newSQLite(cfg)

@@ -12,10 +12,20 @@ import (
 
 // InitDB opens the database, runs migrations, optionally seeds, and returns the DB handle.
 func InitDB(cfg config.ServerConfig) (DB, error) {
+	maxConns := cfg.Database.MaxOpenConns
+	if maxConns <= 0 {
+		maxConns = cfg.Database.OpenConn
+	}
+	if maxConns <= 0 {
+		maxConns = 1
+	}
+
 	db, err := NewDB(Config{
-		Driver: cfg.Database.Driver,
-		Path:   cfg.Database.Path,
-		Pragma: cfg.Database.Pragma,
+		Driver:       cfg.Database.Driver,
+		Path:         cfg.Database.Path,
+		Pragma:       cfg.Database.Pragma,
+		DSN:          cfg.Database.DSN,
+		MaxOpenConns: maxConns,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
