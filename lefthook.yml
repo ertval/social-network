@@ -27,4 +27,4 @@ pre-push:
   parallel: false
   jobs:
     - name: gates
-      run: bash -o pipefail -c 'go run ./cmd/gates/ --all --plain 2>&1 | tee .gates-report.log'
+      run: bash -o pipefail -c 'PATH="$(go env GOPATH)/bin:$PATH" go run ./cmd/gates/ --all --plain 2>&1 | tee .gates-report.log'
