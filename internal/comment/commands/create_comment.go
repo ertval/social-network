@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -86,7 +85,7 @@ func (h *CreateCommentHandler) notifyCommentCreated(ctx context.Context, cmd Cre
 	if err != nil || topic == nil {
 		return
 	}
-	body, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:         eventbus.EventComment,
 		RecipientID:  topic.UserID,
 		ActorID:      cmd.UserID,
@@ -97,5 +96,4 @@ func (h *CreateCommentHandler) notifyCommentCreated(ctx context.Context, cmd Cre
 		ContentText:  topic.Content,
 		ImageURL:     topic.ImagePath,
 	})
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 }

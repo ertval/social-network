@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log"
 
@@ -91,7 +90,7 @@ func (h *RespondJoinHandler) Execute(ctx context.Context, cmd RespondJoinCommand
 		log.Println("hello this is the eroor", err)
 		return err
 	}
-	body, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:          eventType,
 		RecipientID:   requesterID,
 		ActorID:       cmd.AdminID,
@@ -102,7 +101,6 @@ func (h *RespondJoinHandler) Execute(ctx context.Context, cmd RespondJoinCommand
 		JoinRequestID: jr.ID,
 		ContentText:   gr.Title,
 	})
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 
 	return nil
 }

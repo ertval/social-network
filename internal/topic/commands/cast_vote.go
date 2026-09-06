@@ -84,7 +84,7 @@ func (h *CastVoteHandler) Execute(ctx context.Context, cmd CastVoteCommand) erro
 	if cmd.ReactionType != 1 {
 		eventType = eventbus.EventPostDisliked
 	}
-	body, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:         eventType,
 		RecipientID:  t.UserID,
 		ActorID:      actor.ID,
@@ -96,7 +96,6 @@ func (h *CastVoteHandler) Execute(ctx context.Context, cmd CastVoteCommand) erro
 		ImageURL:     t.ImagePath,
 	})
 	log.Printf("this is the event Type:%s", eventType)
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 
 	return nil
 }

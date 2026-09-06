@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"social-network/internal/group"
@@ -75,7 +74,7 @@ func (h *RequestJoinHandler) Execute(ctx context.Context, cmd RequestJoinCommand
 	if err != nil {
 		return nil, err
 	}
-	body, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:               eventbus.EventGroupJoinRequested,
 		ActorID:            actor.ID,
 		ActorName:          actor.Nickname,
@@ -86,7 +85,6 @@ func (h *RequestJoinHandler) Execute(ctx context.Context, cmd RequestJoinCommand
 		ResourceID:         g.ID,
 		ContentText:        g.Title,
 	})
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 
 	return jr, nil
 }

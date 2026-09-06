@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 
 	"social-network/internal/follow"
 	"social-network/internal/platform/eventbus"
@@ -38,7 +37,7 @@ func (h *DeclineRequestHandler) Execute(ctx context.Context, cmd DeclineRequestC
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(eventbus.Notification{
+	return eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingDeleted, eventbus.Notification{
 		Type:         eventbus.EventFollowDeclined,
 		RecipientID:  cmd.FollowerID,
 		ActorID:      cmd.FolloweeID,
@@ -47,8 +46,4 @@ func (h *DeclineRequestHandler) Execute(ctx context.Context, cmd DeclineRequestC
 		ResourceType: eventbus.ResourceUser,
 		ResourceID:   cmd.FollowerID,
 	})
-	if err != nil {
-		return err
-	}
-	return h.bus.Publish("notifications.exchange", eventbus.RoutingDeleted, body)
 }

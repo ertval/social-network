@@ -51,6 +51,9 @@ func (h *StreamHub) Publish(userID string, n store.Notification) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
+	if userID == n.ActorID {
+		return
+	}
 	log.Printf("this is the recipient:%s and this is the notificaiton:%v", userID, n)
 	for _, ch := range h.subs[userID] {
 		select {

@@ -77,7 +77,7 @@ func (h *CastCommentVoteHandler) Execute(ctx context.Context, cmd CastCommentVot
 		eventType = eventbus.EventCommentDisliked
 	}
 
-	body, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:         eventType,
 		RecipientID:  c.UserID,
 		ActorID:      cmd.UserID,
@@ -87,7 +87,6 @@ func (h *CastCommentVoteHandler) Execute(ctx context.Context, cmd CastCommentVot
 		ResourceID:   strconv.Itoa(cmd.CommentID),
 		ContentText:  c.Content,
 	})
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 
 	return nil
 }

@@ -302,3 +302,31 @@ func TestCreateComment_TopicNotFound_NoPanic(t *testing.T) {
 		t.Fatal("expected comment returned even when topic not found")
 	}
 }
+
+type selfTopicRepo struct {
+	mockTopicRepo
+}
+
+func (m *selfTopicRepo) GetTopicByID(_ context.Context, id int, _ *string) (*topic.Topic, error) {
+	return &topic.Topic{ID: id, UserID: "u1"}, nil
+}
+
+func TestCreateComment_SelfCommentDoesNotPublishNotification(t *testing.T) {
+	repo := &mockRepo{}
+	bus := &mockBus{}
+	h := NewCreateCommentHandler(repo, bus, &mockUserRepo{}, &selfTopicRepo{}, &mockStorage{})
+
+	_, err := h.Execute(context.Background(), CreateCommentCommand{
+		UserID:  "u1",
+		TopicID: 1,
+		Content: "commenting on my own post",
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	for _, c := range bus.calls {
+		if c.routingKey == "created" {
+			t.Errorf("self-comment notification published: %+v", c)
+		}
+	}
+}

@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -136,7 +135,7 @@ func (h *CreateEventHandler) Execute(ctx context.Context, cmd CreateEventCommand
 		return nil, nil, err
 	}
 
-	payload, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:               eventbus.EventEvent,
 		ActorID:            cmd.UserID,
 		ActorName:          actor.Nickname,
@@ -147,7 +146,6 @@ func (h *CreateEventHandler) Execute(ctx context.Context, cmd CreateEventCommand
 		MultipleRecipients: recipients,
 		EventID:            e.ID,
 	})
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, payload)
 
 	return e, opts, nil
 }

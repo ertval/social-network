@@ -201,3 +201,29 @@ func TestCastCommentVote_ToggleOff(t *testing.T) {
 		t.Errorf("routingKey = %q, want %q", bus.routingKey, eventbus.RoutingDeleted)
 	}
 }
+
+type selfVoteRepo struct {
+	mockVoteRepo
+}
+
+func (m *selfVoteRepo) GetCommentByID(_ context.Context, id int) (*comment.Comment, error) {
+	return &comment.Comment{ID: id, UserID: "comment-author", Content: "my own comment"}, nil
+}
+
+func TestCastCommentVote_OwnCommentDoesNotPublishNotification(t *testing.T) {
+	bus := &mockBus{}
+	h := NewCastCommentVoteHandler(&selfVoteRepo{}, bus, &commentUserRepo{})
+	err := h.Execute(context.Background(), CastCommentVoteCommand{
+		UserID:       "comment-author",
+		CommentID:    1,
+		ReactionType: 1,
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	for _, c := range bus.calls {
+		if c.routingKey == eventbus.RoutingCreated {
+			t.Errorf("self-vote notification published: %+v", c)
+		}
+	}
+}

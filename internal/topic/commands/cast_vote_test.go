@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"social-network/internal/topic"
+	"social-network/internal/user"
 )
 
 var topicWithAuthor = &mockTopicRepo{
@@ -155,4 +156,34 @@ func TestCastVote_ToggleOff(t *testing.T) {
 	if bus.eventType != "post.vote.deleted" {
 		t.Errorf("eventType = %q, want %q", bus.eventType, "post.vote.deleted")
 	}
+}
+
+func TestCastVote_SelfLikeDoesNotPublishNotification(t *testing.T) {
+	repo := &mockTopicRepo{
+		getByIDFn: func(_ context.Context, id int, _ *string) (*topic.Topic, error) {
+			return &topic.Topic{ID: id, UserID: "u2"}, nil
+		},
+	}
+	bus := &mockEventBus{}
+	h := NewCastVoteHandler(repo, bus, &selfIDUserRepo{})
+
+	err := h.Execute(context.Background(), CastVoteCommand{
+		UserID:       "u2",
+		TopicID:      1,
+		ReactionType: 1,
+	})
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	for _, c := range bus.calls {
+		if c.routingKey == "created" {
+			t.Errorf("self-notification published: %+v", c)
+		}
+	}
+}
+
+type selfIDUserRepo struct{ mockUserRepo }
+
+func (m *selfIDUserRepo) GetByID(_ context.Context, id string) (*user.User, error) {
+	return &user.User{ID: id, Nickname: id + "-name"}, nil
 }

@@ -1,5 +1,7 @@
 package eventbus
 
+import "encoding/json"
+
 const (
 	EventPost         = "post"
 	EventPostLiked    = "post.liked"
@@ -59,4 +61,31 @@ type Notification struct {
 	ContentText        string   `json:"content_text"`
 	ImageURL           string   `json:"image_url"`
 	EventID            string   `json:"event_id"`
+}
+
+// Publish sends a notification event to the broker, skipping publication when
+// there is no real recipient. Self-notifications (RecipientID == ActorID) are
+// dropped, and for fan-out notifications the actor is removed from
+// MultipleRecipients. If no recipients remain, nothing is published.
+func Publish(bus EventBus, exchange, routingKey string, n Notification) error {
+	if len(n.MultipleRecipients) > 0 {
+		filtered := n.MultipleRecipients[:0]
+		for _, r := range n.MultipleRecipients {
+			if r != n.ActorID {
+				filtered = append(filtered, r)
+			}
+		}
+		n.MultipleRecipients = filtered
+		if len(n.MultipleRecipients) == 0 {
+			return nil
+		}
+	} else if n.RecipientID != "" && n.RecipientID == n.ActorID {
+		return nil
+	}
+
+	body, err := json.Marshal(n)
+	if err != nil {
+		return err
+	}
+	return bus.Publish(exchange, routingKey, body)
 }

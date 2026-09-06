@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"social-network/internal/group"
@@ -91,7 +90,7 @@ func (h *InviteMemberHandler) Execute(ctx context.Context, cmd InviteMemberComma
 		return nil, err
 	}
 
-	body, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:         eventbus.EventGroupInvitation,
 		RecipientID:  cmd.InviteeID,
 		ActorID:      actor.ID,
@@ -101,7 +100,6 @@ func (h *InviteMemberHandler) Execute(ctx context.Context, cmd InviteMemberComma
 		ResourceID:   cmd.GroupID,
 		ContentText:  g.Title,
 	})
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 
 	return inv, nil
 }

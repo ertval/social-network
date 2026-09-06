@@ -72,7 +72,7 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 
 	if !cmd.Accept {
 		// Notify the invitee that the invite was declined.
-		body, _ := json.Marshal(eventbus.Notification{
+		_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 			Type:         eventbus.EventGroupInviteDeclined,
 			RecipientID:  cmd.InviteeID,
 			ActorID:      inv.InviterID,
@@ -80,7 +80,6 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 			ResourceID:   cmd.GroupID,
 			ContentText:  g.Title,
 		})
-		_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 		return "", nil
 	}
 
@@ -96,7 +95,7 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 			return "", addErr
 		}
 		// Notify the invitee that they joined the group.
-		body, _ := json.Marshal(eventbus.Notification{
+		_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 			Type:         eventbus.EventGroupInviteAccepted,
 			RecipientID:  cmd.InviteeID,
 			ActorID:      inv.InviterID,
@@ -104,7 +103,6 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 			ResourceID:   cmd.GroupID,
 			ContentText:  g.Title,
 		})
-		_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 		return RespondInviteMember, nil
 	}
 
@@ -143,7 +141,7 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 	}
 
 	// Non-creator invite: notify the invitee that acceptance awaits approval.
-	body, _ := json.Marshal(eventbus.Notification{
+	_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:          eventbus.EventGroupInviteAcceptedPending,
 		RecipientID:   cmd.InviteeID,
 		ActorID:       inv.InviterID,
@@ -152,7 +150,6 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 		JoinRequestID: jrID,
 		ContentText:   g.Title,
 	})
-	_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 
 	// Inform the group admins that the invitee wants to join, unless a join
 	// request was already pending (they were already notified then).
@@ -165,7 +162,7 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 		if err != nil {
 			return "", err
 		}
-		body, _ := json.Marshal(eventbus.Notification{
+		_ = eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 			Type:               eventbus.EventGroupJoinRequested,
 			ActorID:            actor.ID,
 			ActorName:          actor.Nickname,
@@ -176,7 +173,6 @@ func (h *RespondInviteHandler) Execute(ctx context.Context, cmd RespondInviteCom
 			ResourceID:         g.ID,
 			ContentText:        g.Title,
 		})
-		_ = h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 	}
 
 	return RespondInvitePending, nil

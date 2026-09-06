@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"social-network/internal/follow"
@@ -49,7 +48,7 @@ func (h *AcceptRequestHandler) Execute(ctx context.Context, cmd AcceptRequestCom
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(eventbus.Notification{
+	return eventbus.Publish(h.bus, "notifications.exchange", eventbus.RoutingCreated, eventbus.Notification{
 		Type:         eventbus.EventFollowAccepted,
 		RecipientID:  cmd.FollowerID,
 		ActorID:      cmd.FolloweeID,
@@ -58,8 +57,4 @@ func (h *AcceptRequestHandler) Execute(ctx context.Context, cmd AcceptRequestCom
 		ResourceType: eventbus.ResourceUser,
 		ResourceID:   cmd.FollowerID,
 	})
-	if err != nil {
-		return err
-	}
-	return h.bus.Publish("notifications.exchange", eventbus.RoutingCreated, body)
 }

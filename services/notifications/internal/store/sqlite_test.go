@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
+
+	"social-network/services/notifications/internal/platform/database"
 )
 
 const schema = `
@@ -550,4 +552,46 @@ func TestUpdateActorInfo(t *testing.T) {
 
 func itoa(i int) string {
 	return string(rune('0' + i))
+}
+
+func TestCreate_SecondEventInSameGroupSucceeds(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+
+	if err := database.NewMigrator(db, "../../migrations").Up(context.Background()); err != nil {
+		t.Fatalf("run migrations: %v", err)
+	}
+
+	s := NewSQLiteStore(db)
+
+	// Two events in the same group share the same
+	// (recipient, type=event, resource_type=group, resource_id=groupID, actor_id)
+	// tuple; only event_id differs. Both must persist without a
+	// unique-constraint violation.
+	for _, evtID := range []string{"evt-1", "evt-2"} {
+		if err := s.Create(context.Background(), &Notification{
+			RecipientID:  "u1",
+			Type:         "event",
+			ResourceType: "group",
+			ResourceID:   "g1",
+			ActorID:      "u2",
+			EventID:      evtID,
+		}); err != nil {
+			t.Fatalf("Create event %s: %v", evtID, err)
+		}
+	}
+
+	ns, total, err := s.GetByRecipient(context.Background(), "u1", 10, 0)
+	if err != nil {
+		t.Fatalf("GetByRecipient: %v", err)
+	}
+	if total != 2 {
+		t.Fatalf("total = %d, want 2", total)
+	}
+	if ns[0].EventID != "evt-2" || ns[1].EventID != "evt-1" {
+		t.Errorf("events = [%s, %s], want [evt-2, evt-1]", ns[0].EventID, ns[1].EventID)
+	}
 }
